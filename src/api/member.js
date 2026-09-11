@@ -118,13 +118,18 @@ export function itemHistory(params) {
   return req.get('/member/browse/history/list', params)
 }
 
-export function getRechargeNumber() {
-  return req.get('/deposit/rechargerules')
+export function getRechargeNumber(params = {}) {
+  return req.get('/deposit/rechargerules', params)
 }
 
 // 充值
 export function rehcargePay(params) {
   return req.post('/deposit/recharge', params)
+}
+
+/** 储值支付适用范围（结算页）：eligible + message */
+export function getDepositPayEligibility(params = {}) {
+  return req.get('/deposit/pay-eligibility', params)
 }
 
 export function qrcodeData() {

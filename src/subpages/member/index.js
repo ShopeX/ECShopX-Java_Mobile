@@ -90,6 +90,7 @@ const initialState = {
   // afterSalesNum: 0,
   zitiNum: 0,
   deposit: 0,
+  depositEnabled: false,
   salesPersonList: {},
   deliveryStaffList: [], //配送员
   wgts: [],
@@ -298,6 +299,13 @@ function MemberIndex(props) {
     const memberRes = (await api.member.memberInfo()) || {}
     const deliveryPersonnel =
       memberRes?.deliveryStaffList?.list?.map((item) => item.operator_id) ?? []
+    let depositEnabled = false
+    try {
+      const rulesRes = (await api.member.getRechargeNumber()) || {}
+      depositEnabled = rulesRes.enabled !== false
+    } catch (e) {
+      depositEnabled = false
+    }
     setConfig((draft) => {
       draft.memberConfig = {
         // defaultImg: memberRes?.cardInfo?.background_pic_url,
@@ -307,6 +315,7 @@ function MemberIndex(props) {
     })
     setState((draft) => {
       draft.deposit = (memberRes.deposit || 0) / 100
+      draft.depositEnabled = depositEnabled
       draft.salesPersonList = memberRes?.salesPersonList || {}
       draft.deliveryStaffList = memberRes?.deliveryStaffList || []
       draft.point = memberRes?.point || 0
@@ -557,6 +566,18 @@ function MemberIndex(props) {
                 <Text className='stat-value'>{isLogin ? state.point || 0 : '···'}</Text>
                 <Text className='stat-label'>{pointName}</Text>
               </View>
+
+              {state.depositEnabled && (
+                <View
+                  className='stat-item'
+                  onClick={() => onLoginChange('/others/pages/recharge/balance')}
+                >
+                  <Text className='stat-value'>
+                    {isLogin ? Number(state.deposit || 0).toFixed(2) : '···'}
+                  </Text>
+                  <Text className='stat-label'>{$t('ecx9887.balance_yuan')}</Text>
+                </View>
+              )}
             </View>
           </SpLogin>
           {/* <View className='header-block__ft'></View> */}

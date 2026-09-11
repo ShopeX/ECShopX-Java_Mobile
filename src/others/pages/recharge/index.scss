@@ -4,108 +4,155 @@
  */
 @import '@/style/imports.scss';
 
-.recharge {
+.page-deposit-recharge {
+  min-height: 100vh;
+  background: #f7f8fa;
+  padding: 32px;
+  box-sizing: border-box;
   /*  #ifdef  h5  */
-  padding-top: $navigate-height-h5;
+  padding-top: calc(#{$navigate-height-h5} + 32px);
   /*  #endif  */
-  .shopName {
-    padding: 15px 10px;
+
+  &__section {
+    background: #fff;
+    border-radius: 24px;
+    padding: 32px;
+  }
+
+  &__hd {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  &__title {
+    font-size: 30px;
+    font-weight: 600;
+    color: #1a1d20;
+  }
+
+  &__link {
+    font-size: 26px;
+    color: #999;
+  }
+
+  &__grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  &__amount {
+    width: calc((100% - 40px) / 3);
+    box-sizing: border-box;
+    border: 2px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 28px 16px;
+    text-align: center;
+    position: relative;
+    background: #fff;
+
+    &.is-active {
+      border-color: #3b96f5;
+      background: rgba(59, 150, 245, 0.06);
+    }
+  }
+
+  &__amount-num {
+    font-size: 32px;
+    font-weight: 600;
+    color: #1a1d20;
+  }
+
+  &__gift {
+    display: block;
+    margin-top: 8px;
+    font-size: 24px;
+    color: #ff4d4f;
+  }
+
+  &__check {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 16px 0 16px 0;
+    background: #3b96f5;
+  }
+
+  &__empty {
+    padding: 48px 0;
+    text-align: center;
+    color: #999;
     font-size: 28px;
+  }
+
+  &__pay {
+    margin-top: 24px;
+    background: #fff;
+    border-radius: 24px;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .balance {
-    padding: 30px;
-    background: #fff;
+
+  &__pay-item {
     display: flex;
-    border-bottom: 2px solid #efefef;
-    .balanceImg {
-      width: 100px;
-      height: 100px;
-      margin-right: 30px;
-    }
-    .content {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      .balancePrice {
-        font-size: 38px;
-      }
-      .balanceTip {
-        font-size: 24px;
-        color: #999;
-      }
+    justify-content: space-between;
+    align-items: center;
+    padding: 30px 40px;
+    font-size: 30px;
+    color: #1a1d20;
+    border-bottom: 2px solid #f0f0f0;
+
+    &:last-child {
+      border-bottom: none;
     }
   }
-  .balancePro {
-    padding: 30px;
-    .price {
-      font-size: 32px;
-    }
-    .pro {
-      font-size: 24px;
-      color: #999;
-    }
-    .proText {
-      color: #5dade2;
-    }
-  }
-  .main {
-    background: #fff;
-    height: auto;
-    padding-bottom: 10px;
-    .priceList {
-      padding: 15px 10px;
-      display: flex;
-      flex-wrap: wrap;
-      // justify-content: space-around;
-      .default {
-        width: 30%;
-        height: 60px;
-        margin: 10px 1.66%;
-        line-height: 60px;
-        text-align: center;
-        background: #efefef;
-        border-radius: 10px;
-        &.primary {
-          background: $color-brand-primary;
-          color: #fff;
-        }
-      }
-    }
-    .priceInput {
-      width: 95%;
-      margin: 15px auto 25px auto;
-      padding: 0 15px;
-      box-sizing: border-box;
-      border: 1px solid #efefef;
-      height: 65px;
-      line-height: 65px;
-      border-radius: 10px;
-    }
-    .ruleValue {
-      text-align: center;
-      margin: 10px 0;
-      .text {
-        color: #5dade2;
-        font-size: 26px;
-        margin-left: 10px;
-      }
-    }
-    .submit {
-      width: 95%;
-      height: 80px;
-      line-height: 80px;
-      margin: 20px auto 10px auto;
-      text-align: center;
-      color: #fff;
-      border-radius: 15px;
-      background: $color-brand-primary;
+
+  &__radio {
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    border: 2px solid #cfcfcf;
+
+    &.is-checked {
+      border-color: #3b96f5;
+      background: #3b96f5;
+      box-shadow: inset 0 0 0 6px #fff;
     }
   }
-  .sp-cell__bd {
+
+  &__agree {
+    margin-top: 32px;
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
+  }
+
+  &__agree-text {
+    font-size: 26px;
+    color: #666;
+  }
+
+  &__protocol {
+    color: #3b96f5;
+    text-decoration: underline;
+  }
+
+  &__btn {
+    margin-top: 48px;
+    height: 96px;
+    border-radius: 48px;
+    background: #3b96f5;
+    color: #fff;
+    font-size: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &.is-disabled {
+      opacity: 0.5;
+    }
   }
 }
