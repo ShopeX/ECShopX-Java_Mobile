@@ -3,9 +3,10 @@
  * See LICENSE file for license details.
  */
 import React, { useEffect } from 'react'
-import { View, Text, Image } from '@tarojs/components'
+import { View, Text } from '@tarojs/components'
 import { useSelector } from 'react-redux'
 import { useImmer } from 'use-immer'
+import { SpImage } from '@/components'
 import { classNames, getDistributorId, pickBy } from '@/utils'
 import getPaymentList from '@/utils/payment'
 import api from '@/api'
@@ -13,11 +14,12 @@ import doc from '@/doc'
 import { $t, ti } from '@/i18n'
 import './comp-checkout-payment.scss'
 
-import ICON_WALLET from './imgs/pay-wallet.png'
-import ICON_WECHAT from './imgs/pay-wechat.png'
-import ICON_ALIPAY from './imgs/pay-alipay.png'
-import ICON_RADIO_ON from './imgs/radio-checked.png'
-import ICON_RADIO_OFF from './imgs/radio-unchecked.png'
+// 走 APP_IMAGE_CDN（已上传 OSS），不放本地
+const ICON_WALLET = 'pay-wallet.png'
+const ICON_WECHAT = 'pay-wechat.png'
+const ICON_ALIPAY = 'pay-alipay.png'
+const ICON_RADIO_ON = 'radio-checked.png'
+const ICON_RADIO_OFF = 'radio-unchecked.png'
 
 const resolvePayIcon = (item) => {
   const code = `${item?.paymentCode || ''}${item?.paymentChannel || ''}`.toLowerCase()
@@ -124,7 +126,7 @@ function CompCheckoutPayment(props) {
   }
 
   const renderRadio = (checked, disabled) => (
-    <Image
+    <SpImage
       className={classNames('comp-checkout-payment__radio', {
         'is-disabled': disabled
       })}
@@ -154,7 +156,7 @@ function CompCheckoutPayment(props) {
           }
         >
           <View className='comp-checkout-payment__left'>
-            <Image className='comp-checkout-payment__icon' src={ICON_WALLET} mode='aspectFit' />
+            <SpImage className='comp-checkout-payment__icon' src={ICON_WALLET} mode='aspectFit' />
             <Text className='comp-checkout-payment__label'>{$t('ecx9887.balance_pay')}</Text>
           </View>
           <View className='comp-checkout-payment__right'>
@@ -185,7 +187,7 @@ function CompCheckoutPayment(props) {
           >
             <View className='comp-checkout-payment__left'>
               {icon ? (
-                <Image className='comp-checkout-payment__icon' src={icon} mode='aspectFit' />
+                <SpImage className='comp-checkout-payment__icon' src={icon} mode='aspectFit' />
               ) : (
                 <View className='comp-checkout-payment__icon-placeholder' />
               )}

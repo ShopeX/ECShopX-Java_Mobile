@@ -41,10 +41,15 @@ export default class RegRule extends Component {
     const { type } = this.$instance?.router?.params
     Taro.showLoading({ title: '' })
     if (type === '1') {
-      // 充值协议
-      const { content, title } = await api.member.depositPayRule()
-      data = content
-      navBarTitle = title || $t('30790878.0de4fa')
+      // 充值协议（兼容 protocol_content / content）
+      const rule = await api.member.depositPayRule()
+      data =
+        rule?.protocol_content ||
+        rule?.content ||
+        rule?.agreement ||
+        rule?.protocol ||
+        ''
+      navBarTitle = rule?.title || rule?.protocol_title || $t('30790878.0de4fa')
     } else if (type === 'privacyAndregister') {
       // 隐私和注册协议
       const { content: registerContent, title: registerTitle } = await api.shop.getRuleInfo({

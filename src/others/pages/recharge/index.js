@@ -6,13 +6,20 @@ import React, { useEffect } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { useImmer } from 'use-immer'
-import { SpPage, SpCheckbox } from '@/components'
-import { classNames, isWeixin, isWeb, getDistributorId } from '@/utils'
+import { SpPage, SpImage } from '@/components'
+import { classNames, isWeixin, isWeb, getDistributorId, pickBy } from '@/utils'
 import { useTranslation, $t, ti } from '@/i18n'
 import { usePayment } from '@/hooks'
 import api from '@/api'
+import doc from '@/doc'
 import getPaymentList from '@/utils/payment'
 import './index.scss'
+
+// 走 APP_IMAGE_CDN（已上传 OSS），不放本地
+const ICON_WECHAT = 'pay-wechat.png'
+const ICON_ALIPAY = 'pay-alipay.png'
+const ICON_RADIO_ON = 'radio-checked.png'
+const ICON_RADIO_OFF = 'radio-unchecked.png'
 
 const initialState = {
   enabled: true,
@@ -25,6 +32,24 @@ const initialState = {
   payChannel: '',
   paying: false,
   noDenom: false
+}
+
+const isWxPayItem = (item) => {
+  const code = `${item?.pay_type_code || item?.paymentCode || ''}`.toLowerCase()
+  const channel = `${item?.pay_channel || item?.paymentChannel || ''}`.toLowerCase()
+  return code.includes('wx') || channel.includes('wx')
+}
+
+const isAlipayItem = (item) => {
+  const code = `${item?.pay_type_code || item?.paymentCode || ''}`.toLowerCase()
+  const channel = `${item?.pay_channel || item?.paymentChannel || ''}`.toLowerCase()
+  return code.includes('alipay') || channel.includes('alipay')
+}
+
+const resolvePayIcon = (item) => {
+  if (isAlipayItem(item)) return ICON_ALIPAY
+  if (isWxPayItem(item)) return ICON_WECHAT
+  return ''
 }
 
 function RechargeIndex() {
@@ -45,6 +70,8 @@ function RechargeIndex() {
   } = state
 
   const selected = amounts[active]
+  // 小程序稿：不展示支付列表，默认微信支付；H5 展示列表可选
+  const showPayList = isWeb && payList.length > 0
 
   useEffect(() => {
     Taro.setNavigationBarTitle({ title: $t('ecx9887.recharge') })
@@ -70,9 +97,14 @@ function RechargeIndex() {
         draft.amounts = list
         draft.active = 0
         draft.noDenom = !enabledFlag || list.length === 0
+        // 协议正文：兼容 protocol_content / content / agreement
         draft.protocolContent =
-          agreementRes?.protocol_content || agreementRes?.content || agreementRes?.agreement || ''
-        // 协议为空：不展示勾选，视为可充值
+          agreementRes?.protocol_content ||
+          agreementRes?.content ||
+          agreementRes?.agreement ||
+          agreementRes?.protocol ||
+          ''
+        // 协议为空：不展示勾选，视为可充值（F-034）
         draft.agreed = !draft.protocolContent
       })
       await fetchPayMethods()
@@ -87,39 +119,40 @@ function RechargeIndex() {
   const fetchPayMethods = async () => {
     try {
       const distributor_id = getDistributorId() || 0
+      // 与 SpCashier / 结算页一致：走 getPaymentList（H5=platform:h5，会带支付宝）
+      // 不要再用 order_type=deposit_recharge 二次覆盖，否则常把 alipay 冲掉
       const { list } = await getPaymentList(distributor_id)
-      // 充值场景排除 deposit / point / offline（与契约一致）
-      const filtered = (list || []).filter(
+      const mapped = pickBy(list || [], doc.payment.PAYMENT_ITEM)
+      const finalList = mapped.filter(
         (item) =>
-          !['deposit', 'point', 'offline_pay'].includes(item.pay_type_code) &&
-          !['deposit', 'point', 'offline_pay'].includes(item.paymentCode)
+          !['deposit', 'point', 'offline_pay'].includes(item.paymentCode) &&
+          !['deposit', 'point', 'offline_pay'].includes(item.paymentChannel)
       )
-      let finalList = filtered
-      try {
-        const res = await api.member.getTradePaymentList({
-          order_type: 'deposit_recharge',
-          distributor_id,
-          platform: isWeixin ? 'wxMiniProgram' : isWeb ? 'h5' : undefined
-        })
-        if (Array.isArray(res) && res.length) {
-          finalList = res
-        } else if (Array.isArray(res?.list) && res.list.length) {
-          finalList = res.list
+
+      // 小程序默认微信支付；H5 取列表第一项
+      let defaultItem = finalList[0]
+      if (isWeixin) {
+        defaultItem = finalList.find(isWxPayItem) || {
+          paymentCode: 'wxpay',
+          paymentChannel: 'wx_lite',
+          paymentName: '微信支付'
         }
-      } catch (e) {
-        // 沿用 filtered
       }
-      const defaultItem = finalList[0]
+
       setState((draft) => {
         draft.payList = finalList
         if (defaultItem) {
-          draft.payType = defaultItem.pay_type_code || defaultItem.paymentCode
-          draft.payChannel = defaultItem.pay_channel || defaultItem.paymentChannel || draft.payType
+          draft.payType = defaultItem.paymentCode
+          draft.payChannel = defaultItem.paymentChannel || defaultItem.paymentCode
         }
       })
     } catch (e) {
       setState((draft) => {
         draft.payList = []
+        if (isWeixin) {
+          draft.payType = 'wxpay'
+          draft.payChannel = 'wx_lite'
+        }
       })
     }
   }
@@ -131,8 +164,8 @@ function RechargeIndex() {
     return ''
   }
 
-  const openProtocol = () => {
-    if (!protocolContent) return
+  const openProtocol = (e) => {
+    e?.stopPropagation?.()
     Taro.navigateTo({ url: '/subpages/auth/reg-rule?type=1' })
   }
 
@@ -176,7 +209,10 @@ function RechargeIndex() {
         ...orderInfo
       }
 
-      if (isWeixin && (payType === 'wxpay' || payChannel === 'wx_lite' || String(payType).includes('wx'))) {
+      if (
+        isWeixin &&
+        (payType === 'wxpay' || payChannel === 'wx_lite' || String(payType).includes('wx'))
+      ) {
         try {
           const payment = await api.cashier.getPayment({
             pay_type: payType,
@@ -234,67 +270,83 @@ function RechargeIndex() {
 
   return (
     <SpPage className='page-deposit-recharge'>
-      <View className='page-deposit-recharge__section'>
-        <View className='page-deposit-recharge__hd'>
-          <Text className='page-deposit-recharge__title'>{$t('ecx9887.recharge_amount')}</Text>
-          <Text
-            className='page-deposit-recharge__link'
-            onClick={() => Taro.navigateTo({ url: '/others/pages/recharge/history?type=0' })}
-          >
-            {$t('ecx9887.recharge_records')} &gt;
-          </Text>
-        </View>
-
-        {noDenom ? (
-          <View className='page-deposit-recharge__empty'>{$t('ecx9887.no_denom')}</View>
-        ) : (
-          <View className='page-deposit-recharge__grid'>
-            {amounts.map((item, index) => (
-              <View
-                key={item.id || index}
-                className={classNames('page-deposit-recharge__amount', {
-                  'is-active': index === active
-                })}
-                onClick={() =>
-                  setState((draft) => {
-                    draft.active = index
-                  })
-                }
-              >
-                <Text className='page-deposit-recharge__amount-num'>{item.money}元</Text>
-                {!!giftText(item) && (
-                  <Text className='page-deposit-recharge__gift'>{giftText(item)}</Text>
-                )}
-                {index === active && <View className='page-deposit-recharge__check' />}
-              </View>
-            ))}
-          </View>
-        )}
+      <View className='page-deposit-recharge__hd'>
+        <Text className='page-deposit-recharge__title'>{$t('ecx9887.recharge_amount')}</Text>
+        <Text
+          className='page-deposit-recharge__link'
+          onClick={() => Taro.navigateTo({ url: '/others/pages/recharge/history?type=0' })}
+        >
+          {$t('ecx9887.recharge_records')} <Text className='page-deposit-recharge__link-arrow at-icon at-icon-chevron-right'></Text>
+        </Text>
       </View>
 
-      {payList.length > 0 && (
+      {noDenom ? (
+        <View className='page-deposit-recharge__empty'>{$t('ecx9887.no_denom')}</View>
+      ) : (
+        <View className='page-deposit-recharge__grid'>
+          {amounts.map((item, index) => (
+            <View
+              key={item.id || index}
+              className={classNames('page-deposit-recharge__amount', {
+                'is-active': index === active
+              })}
+              onClick={() =>
+                setState((draft) => {
+                  draft.active = index
+                })
+              }
+            >
+              <Text className='page-deposit-recharge__amount-num'>{item.money}元</Text>
+              {!!giftText(item) && (
+                <Text className='page-deposit-recharge__gift'>{giftText(item)}</Text>
+              )}
+              {index === active && (
+                <View className='page-deposit-recharge__check'>
+                  <Text className='page-deposit-recharge__check-icon'>✓</Text>
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+
+      {showPayList && (
         <View className='page-deposit-recharge__pay'>
-          {payList.map((item) => {
-            const code = item.pay_type_code || item.paymentCode
-            const name = item.pay_type_name || item.paymentName
+          {payList.map((item, idx) => {
+            const code = item.paymentCode
+            const name = item.paymentName
             const checked = payType === code
+            const icon = resolvePayIcon(item)
             return (
-              <View
-                key={code}
-                className='page-deposit-recharge__pay-item'
-                onClick={() =>
-                  setState((draft) => {
-                    draft.payType = code
-                    draft.payChannel = item.pay_channel || item.paymentChannel || code
-                  })
-                }
-              >
-                <Text>{name}</Text>
+              <View key={code || idx}>
+                {idx > 0 && <View className='page-deposit-recharge__pay-divider' />}
                 <View
-                  className={classNames('page-deposit-recharge__radio', {
-                    'is-checked': checked
-                  })}
-                />
+                  className='page-deposit-recharge__pay-item'
+                  onClick={() =>
+                    setState((draft) => {
+                      draft.payType = code
+                      draft.payChannel = item.paymentChannel || code
+                    })
+                  }
+                >
+                  <View className='page-deposit-recharge__pay-left'>
+                    {icon ? (
+                      <SpImage
+                        className='page-deposit-recharge__pay-icon'
+                        src={icon}
+                        mode='aspectFit'
+                      />
+                    ) : (
+                      <View className='page-deposit-recharge__pay-icon-placeholder' />
+                    )}
+                    <Text className='page-deposit-recharge__pay-name'>{name}</Text>
+                  </View>
+                  <SpImage
+                    className='page-deposit-recharge__radio'
+                    src={checked ? ICON_RADIO_ON : ICON_RADIO_OFF}
+                    mode='aspectFit'
+                  />
+                </View>
               </View>
             )
           })}
@@ -303,20 +355,22 @@ function RechargeIndex() {
 
       {!!protocolContent && (
         <View className='page-deposit-recharge__agree'>
-          <SpCheckbox
-            checked={agreed}
-            onChange={(val) =>
+          <SpImage
+            className='page-deposit-recharge__checkbox'
+            src={agreed ? ICON_RADIO_ON : ICON_RADIO_OFF}
+            mode='aspectFit'
+            onClick={() =>
               setState((draft) => {
-                draft.agreed = !!val
+                draft.agreed = !draft.agreed
               })
             }
           />
-          <Text className='page-deposit-recharge__agree-text'>
-            {$t('ecx9887.agree_protocol')}
+          <View className='page-deposit-recharge__agree-text'>
+            <Text>{$t('ecx9887.agree_protocol')}</Text>
             <Text className='page-deposit-recharge__protocol' onClick={openProtocol}>
               {$t('ecx9887.member_protocol')}
             </Text>
-          </Text>
+          </View>
         </View>
       )}
 

@@ -98,23 +98,31 @@ function DepositBalance() {
   return (
     <SpPage className='page-deposit-balance'>
       <View className='page-deposit-balance__card'>
-        <Text className='page-deposit-balance__label'>{$t('ecx9887.available_balance')}</Text>
-        <View className='page-deposit-balance__row'>
-          <Text className='page-deposit-balance__amount'>{loadError ? '--' : balance}</Text>
+        <View className='page-deposit-balance__upper'>
+          <View className='page-deposit-balance__title-group'>
+            <Text className='page-deposit-balance__label'>{$t('ecx9887.available_balance')}</Text>
+            <Text className='page-deposit-balance__amount'>{loadError ? '--' : balance}</Text>
+          </View>
           <View className='page-deposit-balance__actions'>
             <View className='page-deposit-balance__recharge' onClick={goRecharge}>
-              {$t('ecx9887.recharge')}
+              <Text className='page-deposit-balance__recharge-txt'>{$t('ecx9887.recharge')}</Text>
             </View>
           </View>
         </View>
+
         <View className='page-deposit-balance__month'>
-          <Text className='page-deposit-balance__month-text'>
-            {$t('ecx9887.month_spent')}
-            {loadError ? '--' : monthSpent}
-          </Text>
-          <Text className='page-deposit-balance__month-link' onClick={goConsume}>
-            {$t('ecx9887.consume_records')} &gt;
-          </Text>
+          <View className='page-deposit-balance__month-left'>
+            <Text className='page-deposit-balance__month-label'>{$t('ecx9887.month_spent')}</Text>
+            <Text className='page-deposit-balance__month-value'>
+              {loadError ? '--' : monthSpent}
+            </Text>
+          </View>
+          <View className='page-deposit-balance__month-link' onClick={goConsume}>
+            <Text className='page-deposit-balance__month-link-txt'>
+              {$t('ecx9887.consume_records')}
+            </Text>
+            <Text className='page-deposit-balance__month-link-arrow at-icon at-icon-chevron-right'></Text>
+          </View>
         </View>
       </View>
 

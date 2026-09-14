@@ -1,87 +1,141 @@
+/**
+ * 余额查询 — Figma 29:33 / 29:4（375 设计稿 ×2）
+ * 「退余额」按产品约定不做
+ */
 .page-deposit-balance {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: #f7f8fa;
   padding: 32px;
   box-sizing: border-box;
 
   &__card {
-    background: #3b82f6;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding: 32px;
     border-radius: 24px;
-    padding: 40px 32px 32px;
-    color: #fff;
+    background: linear-gradient(90deg, #4ba1ff 0%, #1b82f3 100%);
+    box-shadow: 0 16px 16px rgba(30, 131, 240, 0.13);
+    box-sizing: border-box;
+  }
+
+  &__upper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
   }
 
   &__label {
     font-size: 26px;
-    opacity: 0.9;
-  }
-
-  &__row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-top: 16px;
+    font-weight: 500;
+    color: #d4eaff;
+    line-height: 1.2;
   }
 
   &__amount {
     font-size: 72px;
     font-weight: 700;
-    line-height: 88px;
+    color: #fff;
+    line-height: 1.1;
   }
 
   &__actions {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
-    gap: 16px;
+    align-items: center;
+    flex-shrink: 0;
   }
 
   &__recharge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 66px;
+    padding: 0 48px;
     background: #fff;
-    color: #3b82f6;
-    border-radius: 32px;
-    padding: 12px 36px;
-    font-size: 28px;
-    font-weight: 500;
+    border-radius: 200px;
+    box-sizing: border-box;
+  }
+
+  &__recharge-txt {
+    font-size: 30px;
+    font-weight: 400;
+    color: #3296fa;
+    line-height: 1;
   }
 
   &__month {
-    margin-top: 32px;
-    background: #fff;
-    border-radius: 40px;
-    padding: 20px 28px;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    padding: 24px;
+    background: #fff;
+    border-radius: 16px;
+    box-sizing: border-box;
   }
 
-  &__month-text {
-    color: #1a1d20;
+  &__month-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__month-label {
     font-size: 26px;
+    font-weight: 400;
+    color: #626875;
+    line-height: 1.2;
+  }
+
+  &__month-value {
+    font-size: 32px;
+    font-weight: 700;
+    color: #1a1d20;
+    line-height: 38px;
   }
 
   &__month-link {
-    color: #3b82f6;
-    font-size: 26px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  &__month-link-txt,
+  &__month-link-arrow {
+    font-size: 24px;
+    font-weight: 400;
+    color: #3296fa;
+    line-height: 1.2;
   }
 
   &__desc {
     margin-top: 24px;
+    padding: 32px;
     background: #fff;
     border-radius: 24px;
-    padding: 32px;
+    box-sizing: border-box;
   }
 
   &__desc-title {
-    font-size: 30px;
-    font-weight: 600;
+    font-size: 26px;
+    font-weight: 700;
     color: #1a1d20;
-    margin-bottom: 16px;
+    margin-bottom: 24px;
+    line-height: 1.2;
   }
 
   &__desc-body {
-    font-size: 26px;
-    color: #7a808a;
-    line-height: 40px;
+    font-size: 22px;
+    color: #626875;
+    line-height: 1.4;
   }
 }
