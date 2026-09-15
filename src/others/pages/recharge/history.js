@@ -7,10 +7,68 @@ import Taro, { getCurrentInstance, usePullDownRefresh, useReachBottom } from '@t
 import { View, Text } from '@tarojs/components'
 import { useImmer } from 'use-immer'
 import { SpPage } from '@/components'
-import { formatTime, classNames } from '@/utils'
+import { formatTime, classNames, showToast } from '@/utils'
 import { useTranslation, $t, ti } from '@/i18n'
 import api from '@/api'
 import './history.scss'
+
+const toYuan = (val) => {
+  if (val == null || val === '') return null
+  const num = Number(val)
+  if (Number.isNaN(num)) return null
+  return (num / 100).toFixed(2)
+}
+
+const pickFirst = (item, keys) => {
+  for (const key of keys) {
+    if (item[key] != null && item[key] !== '') return item[key]
+  }
+  return null
+}
+
+/** 对齐 Figma 43:661 右侧态 */
+const resolveRightState = (item, isGift) => {
+  const refundStatus = String(
+    pickFirst(item, ['refund_status', 'refundStatus', 'refund_state']) || ''
+  ).toLowerCase()
+  const refundable = toYuan(
+    pickFirst(item, ['refundable_amount', 'refundableAmount', 'refundable', 'can_refund_amount'])
+  )
+  const refunded = toYuan(
+    pickFirst(item, ['refunded_amount', 'refundedAmount', 'refund_amount', 'refunded'])
+  )
+  const consumed = toYuan(
+    pickFirst(item, ['consumed_amount', 'consumedAmount', 'consume_amount', 'consumed'])
+  )
+  const deducted = toYuan(
+    pickFirst(item, ['deducted_amount', 'deductedAmount', 'deduct_amount', 'deducted'])
+  )
+
+  if (['refunding', 'processing', 'pending', 'doing'].includes(refundStatus)) {
+    return { kind: 'refunding' }
+  }
+  if (['refunded', 'partial_refunded', 'partial'].includes(refundStatus) || refunded != null) {
+    if (isGift && deducted != null) {
+      return { kind: 'gift_settled', deducted, consumed }
+    }
+    if (!isGift && (refunded != null || consumed != null)) {
+      return { kind: 'settled', refunded, consumed }
+    }
+  }
+  if (isGift) {
+    if (deducted != null || consumed != null) {
+      return { kind: 'gift_settled', deducted, consumed }
+    }
+    return { kind: 'none' }
+  }
+  if (refundable != null) {
+    return {
+      kind: Number(refundable) > 0 ? 'refundable' : 'refundable_zero',
+      refundable
+    }
+  }
+  return { kind: 'none' }
+}
 
 function RechargeHistory() {
   useTranslation()
@@ -54,19 +112,18 @@ function RechargeHistory() {
           item.tradeType === 'recharge_gift' ||
           item.trade_type === 'recharge_gift' ||
           item.type === 'gift'
-        const statusRaw = item.status || item.trade_status || 'success'
-        let status = 'success'
-        if (['processing', 'pending', 'doing', 0, '0'].includes(statusRaw)) status = 'processing'
-        if (['fail', 'failed', 'error', 2, '2'].includes(statusRaw)) status = 'fail'
+        const moneyRaw = item.money != null ? item.money : item.point
+        const isPoint = !!item.point && item.money == null
+        const money = isPoint
+          ? String(moneyRaw || 0)
+          : toYuan(moneyRaw) || '0.00'
         return {
           id: item.depositTradeId || item.id,
-          money: ((item.money || item.point || 0) / (item.point ? 1 : 100)).toFixed(
-            item.point ? 0 : 2
-          ),
-          isPoint: !!item.point && !item.money,
+          money,
+          isPoint,
           time: formatTime((item.timeStart || item.create_time || 0) * 1000),
           isGift,
-          status
+          right: resolveRightState(item, isGift)
         }
       })
       const totalCount = res?.total_count || 0
@@ -94,10 +151,76 @@ function RechargeHistory() {
     }
   })
 
-  const statusText = (status) => {
-    if (status === 'processing') return $t('ecx9887.status_processing')
-    if (status === 'fail') return $t('ecx9887.status_fail')
-    return $t('ecx9887.status_success')
+  const onRefundAction = () => {
+    showToast($t('ecx9887.refund_todo'))
+  }
+
+  const renderRight = (right) => {
+    if (!right || right.kind === 'none') return null
+
+    if (right.kind === 'refunding') {
+      return (
+        <View className='page-deposit-history__right'>
+          <Text className='page-deposit-history__meta is-processing'>
+            {$t('ecx9887.refund_processing')}
+          </Text>
+          <Text className='page-deposit-history__action' onClick={onRefundAction}>
+            {$t('ecx9887.cancel_refund')}
+          </Text>
+        </View>
+      )
+    }
+
+    if (right.kind === 'refundable' || right.kind === 'refundable_zero') {
+      return (
+        <View className='page-deposit-history__right'>
+          <Text className='page-deposit-history__meta'>
+            {ti('ecx9887.refundable_amount', [right.refundable])}
+          </Text>
+          {right.kind === 'refundable' ? (
+            <Text className='page-deposit-history__action' onClick={onRefundAction}>
+              {$t('ecx9887.apply_refund')}
+            </Text>
+          ) : null}
+        </View>
+      )
+    }
+
+    if (right.kind === 'settled') {
+      return (
+        <View className='page-deposit-history__right'>
+          {right.refunded != null ? (
+            <Text className='page-deposit-history__meta is-dark'>
+              {ti('ecx9887.refunded_amount', [right.refunded])}
+            </Text>
+          ) : null}
+          {right.consumed != null ? (
+            <Text className='page-deposit-history__meta'>
+              {ti('ecx9887.consumed_amount', [right.consumed])}
+            </Text>
+          ) : null}
+        </View>
+      )
+    }
+
+    if (right.kind === 'gift_settled') {
+      return (
+        <View className='page-deposit-history__right'>
+          {right.deducted != null ? (
+            <Text className='page-deposit-history__meta is-dark'>
+              {ti('ecx9887.deducted_amount', [right.deducted])}
+            </Text>
+          ) : null}
+          {right.consumed != null ? (
+            <Text className='page-deposit-history__meta'>
+              {ti('ecx9887.consumed_amount', [right.consumed])}
+            </Text>
+          ) : null}
+        </View>
+      )
+    }
+
+    return null
   }
 
   return (
@@ -120,24 +243,29 @@ function RechargeHistory() {
         </View>
       ) : (
         <View className='page-deposit-history__card'>
-          {list.map((item) => (
-            <View className='page-deposit-history__item' key={item.id}>
-              <View>
-                <View className='page-deposit-history__money'>
-                  {item.isPoint ? `${item.money}积分` : `¥${item.money}`}
+          {list.map((item, idx) => (
+            <View key={item.id}>
+              <View className='page-deposit-history__item'>
+                <View className='page-deposit-history__left'>
+                  <View className='page-deposit-history__money-row'>
+                    <Text className='page-deposit-history__money'>
+                      {item.isPoint ? `${item.money}积分` : `¥${item.money}`}
+                    </Text>
+                    <Text
+                      className={classNames('page-deposit-history__tag', {
+                        'is-gift': item.isGift
+                      })}
+                    >
+                      {item.isGift ? $t('ecx9887.type_gift') : $t('ecx9887.type_recharge')}
+                    </Text>
+                  </View>
+                  <Text className='page-deposit-history__time'>{item.time}</Text>
                 </View>
-                <View className='page-deposit-history__time'>{item.time}</View>
+                {renderRight(item.right)}
               </View>
-              <View className='page-deposit-history__right'>
-                <Text
-                  className={classNames('page-deposit-history__tag', {
-                    'is-gift': item.isGift
-                  })}
-                >
-                  {item.isGift ? $t('ecx9887.type_gift') : $t('ecx9887.type_recharge')}
-                </Text>
-                <Text className='page-deposit-history__status'>{statusText(item.status)}</Text>
-              </View>
+              {idx < list.length - 1 ? (
+                <View className='page-deposit-history__divider' />
+              ) : null}
             </View>
           ))}
         </View>

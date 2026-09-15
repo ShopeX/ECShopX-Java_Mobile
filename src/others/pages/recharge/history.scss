@@ -1,87 +1,136 @@
+/**
+ * 充值记录 — Figma 43:661（375 设计稿 ×2）
+ */
 .page-deposit-history {
   min-height: 100vh;
-  background: #f5f5f5;
-  padding: 32px;
+  background: #f7f8fa;
+  padding: 32px 32px 48px;
   box-sizing: border-box;
 
   &__hd {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 24px;
-    font-size: 30px;
+    padding-bottom: 24px;
+    font-size: 28px;
+    font-weight: 400;
     color: #1a1d20;
+    line-height: 1.2;
   }
 
   &__count {
-    font-size: 26px;
-    color: #999;
+    font-size: 24px;
+    color: #8e9196;
+    line-height: 1.2;
   }
 
   &__card {
     background: #fff;
+    border: 2px solid #f5f5f5;
     border-radius: 24px;
     overflow: hidden;
+    box-sizing: border-box;
   }
 
   &__item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 28px 32px;
-    border-bottom: 2px solid #f0f0f0;
+    padding: 32px;
+    box-sizing: border-box;
+  }
 
-    &:last-child {
-      border-bottom: none;
-    }
+  &__divider {
+    height: 2px;
+    background: #f5f5f5;
+    width: 100%;
+  }
+
+  &__left {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  &__money-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 
   &__money {
     font-size: 32px;
     font-weight: 600;
     color: #1a1d20;
+    line-height: 1.2;
+  }
+
+  &__tag {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: #f5f5f5;
+    font-size: 20px;
+    font-weight: 400;
+    color: #1a1d20;
+    line-height: 1.2;
+
+    &.is-gift {
+      background: #fff7ed;
+      color: #f97316;
+    }
   }
 
   &__time {
-    margin-top: 8px;
     font-size: 24px;
-    color: #999;
+    font-weight: 400;
+    color: #8e9196;
+    line-height: 1.2;
   }
 
   &__right {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 12px;
+    gap: 20px;
+    flex-shrink: 0;
+    margin-left: 16px;
   }
 
-  &__tag {
+  &__meta {
     font-size: 24px;
-    padding: 4px 16px;
-    border-radius: 8px;
-    background: #f5f5f5;
-    color: #1a1d20;
+    font-weight: 400;
+    color: #8e9196;
+    line-height: 1.2;
+    text-align: right;
 
-    &.is-gift {
-      background: #fff7ed;
-      color: #fb923c;
+    &.is-dark {
+      color: #1a1d20;
+    }
+
+    &.is-processing {
+      color: #3296fa;
     }
   }
 
-  &__status {
+  &__action {
     font-size: 24px;
-    color: #999;
+    font-weight: 400;
+    color: #1a1a1a;
+    line-height: 1.2;
+    text-decoration: underline;
   }
 
   &__empty {
     padding: 160px 0;
     text-align: center;
-    color: #999;
+    color: #8e9196;
     font-size: 28px;
   }
 
   &__retry {
     margin-top: 24px;
-    color: #3b82f6;
+    color: #3296fa;
   }
 }
