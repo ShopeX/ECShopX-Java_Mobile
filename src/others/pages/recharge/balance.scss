@@ -14,8 +14,8 @@
     gap: 32px;
     padding: 32px;
     border-radius: 24px;
-    background: linear-gradient(90deg, #4ba1ff 0%, #1b82f3 100%);
-    box-shadow: 0 16px 16px rgba(30, 131, 240, 0.13);
+    background: linear-gradient(90deg, rgba(var(--color-rgb), 0.8) 0%, var(--color-primary) 100%);
+    box-shadow: 0 16px 16px rgba(var(--color-rgb), 0.13);
     box-sizing: border-box;
   }
 
@@ -35,7 +35,7 @@
   &__label {
     font-size: 26px;
     font-weight: 500;
-    color: #d4eaff;
+    color: #fff;
     line-height: 1.2;
   }
 
@@ -67,7 +67,7 @@
   &__recharge-txt {
     font-size: 30px;
     font-weight: 400;
-    color: #3296fa;
+    color: var(--color-primary);
     line-height: 1;
   }
 
@@ -113,7 +113,7 @@
   &__month-link-arrow {
     font-size: 24px;
     font-weight: 400;
-    color: #3296fa;
+    color: var(--color-primary);
     line-height: 1.2;
   }
 
