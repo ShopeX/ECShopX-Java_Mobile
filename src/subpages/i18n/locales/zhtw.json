@@ -4206,5 +4206,7 @@
   "ecx9887.recharge_amount": "充值金額",
   "ecx9887.goods_info": "商品資訊",
   "ecx9887.order_info": "訂單資訊",
-  "ecx9887.invoice": "發票"
+  "ecx9887.invoice": "發票",
+  "lang.name.ja": "日本語",
+  "lang.name.ru": "Русский"
 }

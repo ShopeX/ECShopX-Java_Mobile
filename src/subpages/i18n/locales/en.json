@@ -4202,5 +4202,11 @@
   "ecx9887.recharge_amount": "Recharge amount",
   "ecx9887.goods_info": "Items",
   "ecx9887.order_info": "Order info",
-  "ecx9887.invoice": "Invoice"
+  "ecx9887.invoice": "Invoice",
+  "9c730348.7d33dd": "Pickup info",
+  "9c730348.be2b37": "Please select a pickup point",
+  "9c730348.be2b38": "Select another pickup point",
+  "f9ef9536.1a2b3c": "Amount payable: ",
+  "lang.name.ja": "日本語",
+  "lang.name.ru": "Русский"
 }
