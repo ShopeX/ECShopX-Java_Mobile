@@ -11,7 +11,6 @@ import {
   SpPrice,
   SpCell,
   SpOrderItem,
-  SpCashier,
   SpGoodsCell,
   SpFloatLayout,
   SpNumberKeyBoard,
@@ -65,6 +64,7 @@ import CompDeliver from './comps/comp-deliver'
 import CompSelectPackage from './comps/comp-selectpackage'
 import CompPaymentPicker from './comps/comp-paymentpicker'
 import CompPointUse from './comps/comp-pointuse'
+import CompCheckoutPayment from './comps/comp-checkout-payment'
 
 import './espier-checkout.scss'
 
@@ -111,6 +111,7 @@ function CartCheckout(props) {
   const pageRef = useRef()
   const calc = useRef(false)
   const deliverRef = useRef()
+  const checkoutPaymentRef = useRef({})
   /** 用户切换配送方式后，取消确认时回退配送方式 */
   const receiptSwitchPendingRef = useRef(false)
   const previousReceiptTypeRef = useRef('')
@@ -356,6 +357,19 @@ function CartCheckout(props) {
     }
     console.log('trade params:', params)
     if (params.pay_type === 'deposit') {
+      // 提交前复检：开关 / 店铺范围 / 余额
+      const revalidate = checkoutPaymentRef.current?.revalidateDeposit
+      if (typeof revalidate === 'function') {
+        const check = await revalidate()
+        if (!check?.ok) {
+          showToast(check?.message || $t('ecx9887.insufficient'))
+          setState((draft) => {
+            draft.submitLoading = false
+          })
+          checkoutPaymentRef.current?.refresh?.()
+          return
+        }
+      }
       // 验证余额额度是否可用
       if (userInfo.deposit < totalInfo.total_fee / 100) {
         const { confirm } = await Taro.showModal({
@@ -1424,21 +1438,26 @@ function CartCheckout(props) {
       <View className='checkout-toolbar'>
         <View className='checkout-toolbar__total'>
           <View className='checkout-toolbar__total-text'>
-            {$t('f9ef9536.1784cf')}
+            <Text className='checkout-toolbar__label'>{$t('f9ef9536.1784cf')}</Text>
             <SpPrice
               unit='cent'
-              className='primary-price'
+              className='checkout-toolbar__price'
               value={totalInfo.market_fee - totalInfo.total_fee}
             />
           </View>
           <View className='checkout-toolbar__total-text'>
-            {$t('f9ef9536.1a2b3c')}
-            <SpPrice unit='cent' className='primary-price' value={totalInfo.total_fee} />
+            <Text className='checkout-toolbar__label'>{$t('f9ef9536.1a2b3c')}</Text>
+            <SpPrice unit='cent' className='checkout-toolbar__price' value={totalInfo.total_fee} />
           </View>
         </View>
         <AtButton
           circle
-          type='primary'
+          className='checkout-toolbar__btn'
+          customStyle={{
+            background: '#000',
+            borderColor: '#000',
+            color: '#fff'
+          }}
           loading={submitLoading}
           disabled={orderSubmitDisabled()}
           onClick={onSubmitPayChange}
@@ -1454,9 +1473,11 @@ function CartCheckout(props) {
       <View className='cart-list'>
         <View className='cart-checkout__group'>
           <View className='cart-group__cont'>
-            <View className='sp-order-item__idx'>
-              {$t('edc703ce.08ea4e')}{' '}
-              <Text style={{ color: '#222' }}>（{totalInfo.items_count}）</Text>
+            <View className='cart-checkout__goods-hd'>
+              <Text className='cart-checkout__goods-title'>{$t('ecx9887.goods_info')}</Text>
+              <Text className='cart-checkout__goods-count'>
+                {ti('47860443.59594a', [totalInfo.items_count || 0])}
+              </Text>
             </View>
             <View className='goods-list'>
               {detailInfo.map((item, idx) => (
@@ -1606,7 +1627,7 @@ function CartCheckout(props) {
             pointInfo?.is_open_deduct_point && (
               <SpCell
                 isLink
-                className='cart-checkout__invoice'
+                className='cart-checkout__point'
                 title={`${pointName}抵扣`}
                 onClick={() => {
                   setState((draft) => {
@@ -1627,19 +1648,20 @@ function CartCheckout(props) {
         {totalInfo.invoice_status ? (
           <SpCell
             isLink
-            title={$t('edc703ce.63dd82')}
+            border={false}
+            title={$t('ecx9887.invoice')}
             className='cart-checkout__invoice'
             onClick={handleInvoiceClick}
             value={
-              <View className='invoice-title'>
-                {invoiceTitle && (
+              invoiceTitle ? (
+                <View className='invoice-title'>
                   <View
                     onClick={(e) => resetInvoice(e)}
                     className='iconfont icon-close invoice-close'
                   />
-                )}
-                {invoiceTitle || $t('edc703ce.c9744f')}
-              </View>
+                  {invoiceTitle}
+                </View>
+              ) : null
             }
           />
         ) : null}
@@ -1647,6 +1669,7 @@ function CartCheckout(props) {
         {packInfo.is_open && (
           <SpCell
             isLink
+            border={false}
             className='cart-checkout__pack'
             title={packInfo.packName}
             onClick={() => {
@@ -1664,22 +1687,21 @@ function CartCheckout(props) {
 
         {!bargain_id && (
           <View>
-            <SpCell
-              isLink
-              className='cart-checkout__pay'
-              title={$t('250b375e.0c9d2b')}
-              onClick={handlePaymentShow}
-              value={
-                <View>
-                  {totalInfo.deduction && (
-                    <Text>
-                      {totalInfo.remainpt}
-                      {ti('edc703ce.dfb3e1', [pointName])}
-                    </Text>
-                  )}
-                  <Text className='invoice-title'>{getPayChannelLabel()}</Text>
-                </View>
-              }
+            <CompCheckoutPayment
+              value={payType}
+              orderAmountCent={totalInfo.total_fee}
+              distributorId={shop_id || getDistributorId()}
+              onReady={(apiRef) => {
+                checkoutPaymentRef.current = apiRef || {}
+              }}
+              onChange={(value) => {
+                if (!value) return
+                setState((draft) => {
+                  draft.payType = value.paymentCode
+                  draft.payChannel = value.paymentChannel
+                  draft.paymentName = value.paymentName
+                })
+              }}
             />
             {totalInfo.deduction && (
               <View>
@@ -1693,7 +1715,7 @@ function CartCheckout(props) {
         )}
 
         <View className='cart-checkout__total'>
-          <View className='sp-order-item__idx'>{$t('71426282.b1862e')}</View>
+          <View className='cart-checkout__section-title'>{$t('ecx9887.order_info')}</View>
           <SpCell
             className='trade-sub__item'
             title={$t('edc703ce.80193b')}
@@ -1712,22 +1734,19 @@ function CartCheckout(props) {
           <SpCell
             className='trade-sub__item'
             title={$t('edc703ce.ea537d')}
-            value={<SpPrice unit='cent' primary value={0 - totalInfo.promotion_discount} />}
+            value={<SpPrice unit='cent' value={0 - totalInfo.promotion_discount} />}
           />
           <SpCell
             className='trade-sub__item'
             title={$t('edc703ce.692cfd')}
-            value={<SpPrice unit='cent' primary value={0 - totalInfo.coupon_discount} />}
+            value={<SpPrice unit='cent' value={0 - totalInfo.coupon_discount} />}
           />
-          {/* <SpCell className='trade-sub__item' title='优惠金额：'>
-          <SpPrice unit='cent' primary value={0 - totalInfo.discount_fee} />
-        </SpCell> */}
           {(VERSION_STANDARD || VERSION_B2C || (VERSION_PLATFORM && shop_id == 0)) &&
             pointInfo.is_open_deduct_point && (
               <SpCell
                 className='trade-sub__item'
                 title={ti('edc703ce.7d6716', [pointName])}
-                value={<SpPrice unit='cent' primary value={0 - totalInfo.point_fee} />}
+                value={<SpPrice unit='cent' value={0 - totalInfo.point_fee} />}
               />
             )}
         </View>
@@ -1760,29 +1779,6 @@ function CartCheckout(props) {
         onChange={(value) => {
           setState((draft) => {
             draft.isNeedPackage = value
-          })
-        }}
-      />
-
-      <SpCashier
-        isOpened={openCashier}
-        // paymentAmount={totalInfo.freight_fee}
-        value={payChannel}
-        userPoint={pointInfo?.user_point}
-        pointPayFirst={pointPayFirst}
-        onClose={() => {
-          setState((draft) => {
-            draft.openCashier = false
-          })
-        }}
-        onChange={(value) => {
-          setState((draft) => {
-            console.log(`SpCashier:`, value)
-            if (value) {
-              draft.payType = value.paymentCode
-              draft.payChannel = value.paymentChannel
-              draft.paymentName = value.paymentName
-            }
           })
         }}
       />

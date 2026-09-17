@@ -1,44 +1,136 @@
 /**
- * Copyright © ShopeX （http://www.shopex.cn）. All rights reserved.
- * See LICENSE file for license details.
+ * 充值记录 — Figma 43:661（375 设计稿 ×2）
  */
-@import '@/style/imports';
-
-.history {
-  /*  #ifdef  h5  */
-  padding-top: $navigate-height-h5;
-  /*  #endif  */
-  width: 100%;
+.page-deposit-history {
   min-height: 100vh;
-  background: #fff;
-  .item {
-    padding: 20px 35px;
-    border-bottom: 2px solid #efefef;
+  background: #f7f8fa;
+  padding: 32px 32px 48px;
+  box-sizing: border-box;
+
+  &__hd {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 24px;
+    font-size: 28px;
+    font-weight: 400;
+    color: #1a1d20;
+    line-height: 1.2;
+  }
+
+  &__count {
+    font-size: 24px;
+    color: #8e9196;
+    line-height: 1.2;
+  }
+
+  &__card {
+    background: #fff;
+    border: 2px solid #f5f5f5;
+    border-radius: 24px;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  &__item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 32px;
+    box-sizing: border-box;
+  }
+
+  &__divider {
+    height: 2px;
+    background: #f5f5f5;
+    width: 100%;
+  }
+
+  &__left {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  &__money-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    color: #666;
-    .left {
-      .title {
-        color: #000;
-        font-size: 28px;
-      }
-      .date {
-        margin-top: 8px;
-        font-size: 24px;
-      }
+    gap: 10px;
+  }
+
+  &__money {
+    font-size: 32px;
+    font-weight: 600;
+    color: #1a1d20;
+    line-height: 1.2;
+  }
+
+  &__tag {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: #f5f5f5;
+    font-size: 20px;
+    font-weight: 400;
+    color: #1a1d20;
+    line-height: 1.2;
+
+    &.is-gift {
+      background: #fff7ed;
+      color: #f97316;
     }
-    .right {
-      .price {
-        margin-right: 5px;
-        color: #0fd21f;
-        &.outcome {
-          color: #f8552f;
-        }
-      }
-      .iconfont {
-        display: inline;
-      }
+  }
+
+  &__time {
+    font-size: 24px;
+    font-weight: 400;
+    color: #8e9196;
+    line-height: 1.2;
+  }
+
+  &__right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 20px;
+    flex-shrink: 0;
+    margin-left: 16px;
+  }
+
+  &__meta {
+    font-size: 24px;
+    font-weight: 400;
+    color: #8e9196;
+    line-height: 1.2;
+    text-align: right;
+
+    &.is-dark {
+      color: #1a1d20;
     }
+
+    &.is-processing {
+      color: #3296fa;
+    }
+  }
+
+  &__action {
+    font-size: 24px;
+    font-weight: 400;
+    color: #1a1a1a;
+    line-height: 1.2;
+    text-decoration: underline;
+  }
+
+  &__empty {
+    padding: 160px 0;
+    text-align: center;
+    color: #8e9196;
+    font-size: 28px;
+  }
+
+  &__retry {
+    margin-top: 24px;
+    color: #3296fa;
   }
 }

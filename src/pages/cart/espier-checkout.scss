@@ -1,57 +1,70 @@
 /**
  * Copyright © ShopeX （http://www.shopex.cn）. All rights reserved.
  * See LICENSE file for license details.
+ * 结算页样式对齐 Figma 64:86（375 设计稿 ×2）
  */
 $margin24: 24px;
 
 .page-cart-checkout {
   box-sizing: border-box;
+  background: #f9fafb;
+
   .scroll-view-container {
     height: 100%;
-    padding: 0 16px;
+    padding: 24px 32px;
     box-sizing: border-box;
   }
+
   .checkout-toolbar {
     display: flex;
     align-items: center;
     background: #fff;
     padding: 0 20px;
     height: 100%;
+    border-top: 1px solid #e5e7eb;
+    box-sizing: border-box;
+
     &__total {
       white-space: nowrap;
       flex: 1;
       margin-right: 20px;
-      &-text {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-      }
-      .last_price {
-        display: inline-block;
-        .sp-price__append {
-          color: var(--color-primary);
-        }
-      }
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-end;
+      justify-content: center;
     }
+
+    &__total-text {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 10px;
+      line-height: 1;
+    }
+
+    &__label {
+      font-size: 24px;
+      font-weight: 400;
+      color: #999;
+    }
+
     &__price {
       display: inline-block;
-    }
-    .primary-price {
-      font-weight: bold;
-      margin-left: 10px;
       .sp-price__symbol,
       .sp-price__int,
-      .sp-price__decimal {
-        margin-right: 5px;
-        color: var(--color-primary);
+      .sp-price__decimal,
+      .sp-price__append {
+        color: #0a0a0a !important;
         font-size: 36px;
-        font-weight: bold;
+        font-weight: 700;
       }
       .sp-price__decimal,
       .sp-price__symbol {
-        font-size: 30px;
+        font-size: 28px;
       }
     }
+
     &__btn {
       width: 260px;
       height: 80px;
@@ -60,15 +73,27 @@ $margin24: 24px;
       border: none;
       border-radius: 40px;
       font-size: $font-size;
+      font-weight: 400;
+      color: #fff !important;
+      background: #000 !important;
+      border-color: #000 !important;
       &:before,
       &:after {
         border: none;
       }
+      &.at-button--disabled,
+      &.at-button--disabled::after {
+        opacity: 0.45;
+        background: #000 !important;
+        border-color: #000 !important;
+        color: #fff !important;
+      }
     }
   }
+
   .sp-order-item {
     position: relative;
-    padding: 35px 0px;
+    padding: 20px 0;
     &__bd {
       flex: 1;
     }
@@ -99,7 +124,7 @@ $margin24: 24px;
       color: #333333;
     }
     &__price {
-      color: #111;
+      color: #0a0a0a;
       font-size: 28px;
       font-weight: bold;
       .price__symbol {
@@ -130,40 +155,149 @@ $margin24: 24px;
     background-color: #fff;
     font-size: 24px;
   }
+
   .cart-checkout__address {
-    margin-bottom: $margin24;
-    margin-top: 24px;
-  }
-  .cart-checkout__coupons {
-    .sp-cell__value {
-      color: #222;
+    margin-bottom: 20px;
+    margin-top: 0;
+
+    // SpDeliver 在结算页内按稿覆盖字号/颜色
+    .page-comp-deliver {
+      background: transparent;
+      padding: 0;
+      .switch-tab {
+        background: #f9fafb;
+        border-radius: 24px 24px 0 0;
+        font-size: 28px;
+        .switch-item {
+          height: 92px;
+          font-size: 28px;
+          font-weight: 400;
+          color: #7a808a;
+          border-radius: 24px 24px 0 0;
+          background: #f9fafb;
+          .iconfont {
+            font-size: 32px;
+            margin-right: 12px;
+            color: #1a1d20;
+          }
+          &.active {
+            height: 92px;
+            flex: 1;
+            font-size: 28px;
+            font-weight: 500;
+            color: #1a1d20;
+            background: #fff;
+            box-shadow: none;
+          }
+        }
+      }
+      .address-module {
+        background: #fff;
+        padding: 40px 32px;
+        border-radius: 0 0 24px 24px;
+        .address-title {
+          font-size: 30px;
+          font-weight: 400;
+          color: #1a1d20;
+          line-height: 40px;
+        }
+        .address-connect,
+        .ziti-connect,
+        .ziti-time,
+        .ziti-address {
+          font-size: 26px;
+          color: #7a808a;
+        }
+        .icon-arrowRight {
+          font-size: 32px;
+          color: #7a808a;
+        }
+      }
     }
   }
 
-  .cart-checkout__invoice,
-  .cart-checkout__coupons,
-  .cart-checkout__pack,
-  .cart-checkout__pay,
-  .cart-checkout__total,
-  .cart-checkout__group {
-    margin: 0 0 $margin24;
-    padding: 40px 20px;
-    border-radius: 24px;
+  .cart-checkout__coupons {
+    .sp-cell__value {
+      color: #7a808a;
+      font-size: 28px;
+    }
   }
 
-  // .cart-checkout__pay {
-  //   .pay__hint {
-  //     padding: 0 $edge-size;
-  //     color: $color-orange;
-  //   }
-  // }
+  // 发票 / 节日限定包装：独立白卡片（Figma invoice-card 64:172，375×2）
+  .cart-checkout__invoice,
+  .cart-checkout__pack {
+    margin: 0 0 20px;
+    padding: 32px;
+    border-radius: 24px;
+    background: #fff;
+    box-sizing: border-box;
+
+    &::before {
+      display: none;
+    }
+
+    .sp-cell__hd {
+      flex-shrink: 0;
+    }
+
+    .sp-cell__title {
+      font-size: 28px;
+      font-weight: 400;
+      color: #1a1d20;
+    }
+
+    .sp-cell__bd {
+      padding: 0;
+    }
+
+    .sp-cell__ft {
+      flex: 1;
+      display: flex;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+
+    .sp-cell__value {
+      font-size: 28px;
+      color: #7a808a;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sp-cell__link {
+      width: 28px;
+      margin-left: 8px;
+      .iconfont {
+        font-size: 28px;
+        color: #7a808a;
+      }
+    }
+  }
+
+  .cart-checkout__pay {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .cart-checkout__total,
+  .cart-checkout__group {
+    margin: 0 0 20px;
+    padding: 32px 0;
+    border-radius: 24px;
+    background: #fff;
+  }
 
   .sp-cell__bd {
     display: flex;
     justify-content: flex-end;
   }
+
   .invoice-title {
-    color: #222;
+    color: #7a808a;
+    font-size: 28px;
     display: flex;
     align-items: center;
     .invoice-close {
@@ -171,50 +305,106 @@ $margin24: 24px;
       height: 28px;
       text-align: center;
       border-radius: 50%;
-      // background: #000;
       color: #222;
       font-size: 28px;
       line-height: 30px;
       margin-right: 10px;
     }
   }
+
   .cart-checkout__section {
-    margin: 30px 0 $margin24;
-    padding: 30px;
+    margin: 0 0 20px;
+    padding: 0;
     background: #fff;
     border-radius: 24px;
+    overflow: hidden;
     .sp-cell {
-      padding: 6px 0 24px 0;
-      border-bottom: 1px solid #f5f5f5;
+      padding: 32px;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 28px;
+      color: #1a1d20;
       &:last-child {
         border-bottom: none;
-        padding-bottom: 0;
-        margin-bottom: 0;
+      }
+      &__title,
+      &__hd {
+        font-size: 28px;
+        color: #1a1d20;
+        font-weight: 400;
+      }
+      &__value {
+        font-size: 28px;
+        color: #7a808a;
       }
     }
   }
+
+  .cart-checkout__section-title {
+    padding: 0 32px 20px;
+    font-size: 28px;
+    font-weight: 700;
+    color: #0a0a0a;
+    line-height: 32px;
+  }
+
+  .cart-checkout__goods-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    margin-bottom: 10px;
+  }
+
+  .cart-checkout__goods-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: #0a0a0a;
+    line-height: 32px;
+  }
+
+  .cart-checkout__goods-count {
+    font-size: 24px;
+    font-weight: 400;
+    color: #999;
+    line-height: 32px;
+  }
+
   .cart-checkout__total {
-    padding: 30px;
+    padding: 32px 0;
     background: #fff;
     .sp-cell {
-      padding: 6px 0;
+      padding: 6px 32px;
       &:before {
         border: none;
       }
-      &__bd {
-        color: var(--color-primary);
+      &__hd,
+      &__title {
+        font-size: 24px;
+        color: #999;
+        font-weight: 400;
+      }
+      &__bd,
+      &__value {
+        color: #0a0a0a;
+        font-size: 24px;
         display: flex;
         justify-content: flex-end;
       }
       &__link {
         width: 0;
       }
+      .sp-price__symbol,
+      .sp-price__int,
+      .sp-price__decimal {
+        color: #0a0a0a !important;
+        font-size: 24px;
+      }
     }
   }
 
   .cart-checkout__group {
     border-radius: 24px;
-    padding: 30px;
+    padding: 32px 0;
     background: #fff;
     .cart-group__shop {
       padding: 16px $edge-margin;
@@ -223,6 +413,7 @@ $margin24: 24px;
       background: #fff;
     }
     .cus-input {
+      padding: 0 32px;
       .sp-cell {
         /* prettier-ignore */
         background: #f5f5f5;
@@ -241,7 +432,7 @@ $margin24: 24px;
   }
 
   .goods-list {
-    padding: 30px 10px;
+    padding: 10px 32px 0;
     .sp-order-item__wrap {
       &:not(:last-child) {
         margin-bottom: 20px;
@@ -278,16 +469,6 @@ $margin24: 24px;
         border-color: transparent;
       }
     }
-    // .sp-cell {
-    //   &:not(:last-child) {
-    //     &::after {
-    //       position: absolute;
-    //       /* prettier-ignore */
-    //       height: 1PX;
-    //       background: #666;
-    //     }
-    //   }
-    // }
   }
 
   .point-float-layout {
@@ -299,26 +480,30 @@ $margin24: 24px;
   .sp-goods-cell {
     .goods-title {
       max-width: 580px;
+      font-size: 28px;
+      color: #1a1d20;
     }
   }
 
   .shopping {
     background-color: #fff;
-    margin: 24px 0;
-    padding: 24px 16px;
+    margin: 0 0 20px;
+    padding: 32px;
+    border-radius: 24px;
     .shopping_guide {
       line-height: 40px;
-      color: #222;
-      font-size: 30px;
+      color: #1a1d20;
+      font-size: 28px;
       font-weight: 600;
     }
     .shopping_guides {
       line-height: 40px;
-      color: #333;
-      font-size: 30px;
+      color: #7a808a;
+      font-size: 28px;
       display: flex;
       justify-content: space-between;
-      padding-left: 170px;
+      padding-left: 0;
+      margin-top: 12px;
     }
   }
   .sp-input {
@@ -333,5 +518,9 @@ $margin24: 24px;
     padding: 24px 20px;
     margin-top: -50px;
     text-align: center;
+  }
+
+  .recommend-block {
+    margin-bottom: 20px;
   }
 }

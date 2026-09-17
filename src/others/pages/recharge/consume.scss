@@ -1,0 +1,125 @@
+.page-deposit-consume {
+  min-height: 100vh;
+  background: #f5f5f5;
+
+  &__tabs {
+    display: flex;
+    background: #fff;
+    padding: 0 32px;
+  }
+
+  &__tab {
+    flex: 1;
+    text-align: center;
+    padding: 28px 0;
+    font-size: 28px;
+    color: #7a808a;
+    position: relative;
+
+    &.is-active {
+      color: #1a1d20;
+      font-weight: 600;
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        transform: translateX(-50%);
+        width: 48px;
+        height: 4px;
+        background: #1a1d20;
+      }
+    }
+  }
+
+  &__list {
+    padding: 24px 32px;
+  }
+
+  &__card {
+    background: #fff;
+    border-radius: 24px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+  }
+
+  &__hd {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  &__shop {
+    font-size: 28px;
+    color: #1a1d20;
+    font-weight: 500;
+  }
+
+  &__status {
+    font-size: 26px;
+    color: #1a1d20;
+
+    &.is-warn {
+      color: #ff4d4f;
+    }
+  }
+
+  &__order-no {
+    font-size: 24px;
+    color: #999;
+    margin-bottom: 20px;
+  }
+
+  &__goods {
+    display: flex;
+    gap: 20px;
+  }
+
+  &__thumb {
+    width: 128px;
+    height: 128px;
+    border-radius: 12px;
+    background: #f0f0f0;
+    flex-shrink: 0;
+  }
+
+  &__goods-name {
+    flex: 1;
+    font-size: 28px;
+    color: #1a1d20;
+  }
+
+  &__price {
+    text-align: right;
+    font-size: 28px;
+    color: #1a1d20;
+  }
+
+  &__qty {
+    font-size: 24px;
+    color: #999;
+    margin-top: 8px;
+  }
+
+  &__ft {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 24px;
+    font-size: 24px;
+    color: #999;
+  }
+
+  &__empty,
+  &__error {
+    padding: 160px 32px;
+    text-align: center;
+    color: #999;
+    font-size: 28px;
+  }
+
+  &__retry {
+    margin-top: 24px;
+    color: #3b82f6;
+  }
+}
