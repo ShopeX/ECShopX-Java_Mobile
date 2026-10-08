@@ -12,62 +12,91 @@ import { useTranslation, $t, ti } from '@/i18n'
 import api from '@/api'
 import './history.scss'
 
-const toYuan = (val) => {
+/** 分 → 元字符串；非法返回 null */
+const fenToYuan = (val) => {
   if (val == null || val === '') return null
   const num = Number(val)
   if (Number.isNaN(num)) return null
   return (num / 100).toFixed(2)
 }
 
-const pickFirst = (item, keys) => {
-  for (const key of keys) {
-    if (item[key] != null && item[key] !== '') return item[key]
-  }
-  return null
+/** 仅 >0 的分转元 */
+const fenToPositiveYuan = (val) => {
+  const yuan = fenToYuan(val)
+  if (yuan == null || Number(yuan) <= 0) return null
+  return yuan
 }
 
-/** 对齐 Figma 43:661 右侧态 */
+/**
+ * deposit/list F-036 字段：
+ * amount_yuan(元) / money(分) / type / tradeType / time / recharged_at / timeStart
+ * refundable|consumed|refunded|gift_clawback(分)
+ * can_apply / apply_id / apply_status(none|pending|refunding|refunded|rejected|failed)
+ */
 const resolveRightState = (item, isGift) => {
-  const refundStatus = String(
-    pickFirst(item, ['refund_status', 'refundStatus', 'refund_state']) || ''
-  ).toLowerCase()
-  const refundable = toYuan(
-    pickFirst(item, ['refundable_amount', 'refundableAmount', 'refundable', 'can_refund_amount'])
-  )
-  const refunded = toYuan(
-    pickFirst(item, ['refunded_amount', 'refundedAmount', 'refund_amount', 'refunded'])
-  )
-  const consumed = toYuan(
-    pickFirst(item, ['consumed_amount', 'consumedAmount', 'consume_amount', 'consumed'])
-  )
-  const deducted = toYuan(
-    pickFirst(item, ['deducted_amount', 'deductedAmount', 'deduct_amount', 'deducted'])
-  )
+  const applyStatus = String(item.apply_status || 'none').toLowerCase()
+  const canApply = item.can_apply === true || item.can_apply === 1
+  const applyId = item.apply_id || null
+  const tradeId = item.depositTradeId || item.flow_id || null
+  const refundable = fenToYuan(item.refundable)
+  const refunded = fenToPositiveYuan(item.refunded)
+  // 设计稿右侧「已消费」含 ¥0.00
+  const consumed = fenToYuan(item.consumed) || '0.00'
+  // 赠送行：refunded = 退余额扣减；本金行 gift_clawback 仅申请时预估
+  const deducted = isGift ? refunded : null
+  const giftClawback = !isGift ? fenToPositiveYuan(item.gift_clawback) : null
 
-  if (['refunding', 'processing', 'pending', 'doing'].includes(refundStatus)) {
-    return { kind: 'refunding' }
-  }
-  if (['refunded', 'partial_refunded', 'partial'].includes(refundStatus) || refunded != null) {
-    if (isGift && deducted != null) {
-      return { kind: 'gift_settled', deducted, consumed }
-    }
-    if (!isGift && (refunded != null || consumed != null)) {
-      return { kind: 'settled', refunded, consumed }
-    }
-  }
+  // 赠送行不展示申请退款 / 撤销退款
   if (isGift) {
-    if (deducted != null || consumed != null) {
-      return { kind: 'gift_settled', deducted, consumed }
-    }
-    return { kind: 'none' }
+    return { kind: 'gift_settled', deducted, consumed }
   }
-  if (refundable != null) {
-    return {
-      kind: Number(refundable) > 0 ? 'refundable' : 'refundable_zero',
-      refundable
-    }
+
+  if (applyStatus === 'pending') {
+    return { kind: 'refunding', canCancel: true, applyId, tradeId }
   }
-  return { kind: 'none' }
+  if (applyStatus === 'refunding' || applyStatus === 'failed') {
+    return { kind: 'refunding', canCancel: false, applyId, tradeId }
+  }
+
+  // 可申请退款：已消费 + 申请退款（Figma 不展示可退金额）
+  if (canApply && Number(refundable) > 0) {
+    return { kind: 'refundable', consumed, tradeId, giftClawback }
+  }
+
+  // 已退 / 已消费
+  if (applyStatus === 'refunded' || refunded != null) {
+    return { kind: 'settled', refunded, consumed }
+  }
+
+  // 仅已消费（含 0）
+  return { kind: 'settled', refunded: null, consumed }
+}
+
+const mapListItem = (item) => {
+  const isGift = item.type === 'gift' || item.tradeType === 'recharge_gift'
+  // 展示优先 amount_yuan（元）；否则 money（分）换算
+  let money = '0.00'
+  if (item.amount_yuan != null && item.amount_yuan !== '') {
+    money = Number(item.amount_yuan).toFixed(2)
+  } else {
+    money = fenToYuan(item.money) || '0.00'
+  }
+  const time =
+    item.time ||
+    item.recharged_at ||
+    (item.timeStart ? formatTime(Number(item.timeStart) * 1000) : '')
+  const typeLabel =
+    item.recharge_method_label ||
+    (isGift ? $t('ecx9887.type_gift') : $t('ecx9887.type_recharge'))
+
+  return {
+    id: item.depositTradeId || item.flow_id,
+    money,
+    time,
+    isGift,
+    typeLabel,
+    right: resolveRightState(item, isGift)
+  }
 }
 
 function RechargeHistory() {
@@ -83,9 +112,10 @@ function RechargeHistory() {
     pageSize: 20,
     loading: false,
     isEnd: false,
-    loadError: false
+    loadError: false,
+    actioning: false
   })
-  const { list, total, page, pageSize, loading, isEnd, loadError } = state
+  const { list, total, page, pageSize, loading, isEnd, loadError, actioning } = state
 
   useEffect(() => {
     Taro.setNavigationBarTitle({
@@ -102,30 +132,13 @@ function RechargeHistory() {
       draft.loadError = false
     })
     try {
+      // 充值记录：recharge|income 返回 F-036；消费流水仍走 outcome
       const res = await api.member.depositList({
         page: requestPage,
         pageSize,
-        outin_type: isConsume ? 'outcome' : 'income'
+        outin_type: isConsume ? 'outcome' : 'recharge'
       })
-      const rows = (res?.list || []).map((item) => {
-        const isGift =
-          item.tradeType === 'recharge_gift' ||
-          item.trade_type === 'recharge_gift' ||
-          item.type === 'gift'
-        const moneyRaw = item.money != null ? item.money : item.point
-        const isPoint = !!item.point && item.money == null
-        const money = isPoint
-          ? String(moneyRaw || 0)
-          : toYuan(moneyRaw) || '0.00'
-        return {
-          id: item.depositTradeId || item.id,
-          money,
-          isPoint,
-          time: formatTime((item.timeStart || item.create_time || 0) * 1000),
-          isGift,
-          right: resolveRightState(item, isGift)
-        }
-      })
+      const rows = (res?.list || []).map(mapListItem)
       const totalCount = res?.total_count || 0
       setState((draft) => {
         draft.list = refresh ? rows : [...draft.list, ...rows]
@@ -151,8 +164,60 @@ function RechargeHistory() {
     }
   })
 
-  const onRefundAction = () => {
-    showToast($t('ecx9887.refund_todo'))
+  const pickErrMsg = (e) =>
+    e?.message || e?.data?.message || e?.data?.data?.message || $t('ecx9887.refund_action_fail')
+
+  const onApplyRefund = async (right) => {
+    if (actioning || !right?.tradeId) return
+    const { confirm } = await Taro.showModal({
+      content: $t('ecx9887.refund_confirm')
+    })
+    if (!confirm) return
+
+    setState((draft) => {
+      draft.actioning = true
+    })
+    Taro.showLoading({ title: $t('ff4d1549.2f9e1f'), mask: true })
+    try {
+      await api.member.depositRefundApply({ recharge_trade_id: right.tradeId })
+      Taro.hideLoading()
+      showToast($t('ecx9887.refund_apply_success'))
+      await fetchList(true)
+    } catch (e) {
+      Taro.hideLoading()
+      showToast(pickErrMsg(e))
+    } finally {
+      setState((draft) => {
+        draft.actioning = false
+      })
+    }
+  }
+
+  const onCancelRefund = async (right) => {
+    if (actioning || !right?.applyId) return
+    const { confirm } = await Taro.showModal({
+      title: $t('ecx9887.cancel_refund'),
+      content: $t('ecx9887.cancel_refund_confirm')
+    })
+    if (!confirm) return
+
+    setState((draft) => {
+      draft.actioning = true
+    })
+    Taro.showLoading({ title: $t('ff4d1549.2f9e1f'), mask: true })
+    try {
+      await api.member.depositRefundCancel(right.applyId)
+      Taro.hideLoading()
+      showToast($t('ecx9887.cancel_refund_success'))
+      await fetchList(true)
+    } catch (e) {
+      Taro.hideLoading()
+      showToast(pickErrMsg(e))
+    } finally {
+      setState((draft) => {
+        draft.actioning = false
+      })
+    }
   }
 
   const renderRight = (right) => {
@@ -164,24 +229,30 @@ function RechargeHistory() {
           <Text className='page-deposit-history__meta is-processing'>
             {$t('ecx9887.refund_processing')}
           </Text>
-          <Text className='page-deposit-history__action' onClick={onRefundAction}>
-            {$t('ecx9887.cancel_refund')}
-          </Text>
+          {right.canCancel ? (
+            <Text
+              className='page-deposit-history__action'
+              onClick={() => onCancelRefund(right)}
+            >
+              {$t('ecx9887.cancel_refund')}
+            </Text>
+          ) : null}
         </View>
       )
     }
 
-    if (right.kind === 'refundable' || right.kind === 'refundable_zero') {
+    if (right.kind === 'refundable') {
       return (
         <View className='page-deposit-history__right'>
           <Text className='page-deposit-history__meta'>
-            {ti('ecx9887.refundable_amount', [right.refundable])}
+            {ti('ecx9887.consumed_amount', [right.consumed])}
           </Text>
-          {right.kind === 'refundable' ? (
-            <Text className='page-deposit-history__action' onClick={onRefundAction}>
-              {$t('ecx9887.apply_refund')}
-            </Text>
-          ) : null}
+          <Text
+            className='page-deposit-history__action'
+            onClick={() => onApplyRefund(right)}
+          >
+            {$t('ecx9887.apply_refund')}
+          </Text>
         </View>
       )
     }
@@ -194,11 +265,9 @@ function RechargeHistory() {
               {ti('ecx9887.refunded_amount', [right.refunded])}
             </Text>
           ) : null}
-          {right.consumed != null ? (
-            <Text className='page-deposit-history__meta'>
-              {ti('ecx9887.consumed_amount', [right.consumed])}
-            </Text>
-          ) : null}
+          <Text className='page-deposit-history__meta'>
+            {ti('ecx9887.consumed_amount', [right.consumed])}
+          </Text>
         </View>
       )
     }
@@ -211,11 +280,9 @@ function RechargeHistory() {
               {ti('ecx9887.deducted_amount', [right.deducted])}
             </Text>
           ) : null}
-          {right.consumed != null ? (
-            <Text className='page-deposit-history__meta'>
-              {ti('ecx9887.consumed_amount', [right.consumed])}
-            </Text>
-          ) : null}
+          <Text className='page-deposit-history__meta'>
+            {ti('ecx9887.consumed_amount', [right.consumed])}
+          </Text>
         </View>
       )
     }
@@ -248,15 +315,13 @@ function RechargeHistory() {
               <View className='page-deposit-history__item'>
                 <View className='page-deposit-history__left'>
                   <View className='page-deposit-history__money-row'>
-                    <Text className='page-deposit-history__money'>
-                      {item.isPoint ? `${item.money}积分` : `¥${item.money}`}
-                    </Text>
+                    <Text className='page-deposit-history__money'>¥{item.money}</Text>
                     <Text
                       className={classNames('page-deposit-history__tag', {
                         'is-gift': item.isGift
                       })}
                     >
-                      {item.isGift ? $t('ecx9887.type_gift') : $t('ecx9887.type_recharge')}
+                      {item.typeLabel}
                     </Text>
                   </View>
                   <Text className='page-deposit-history__time'>{item.time}</Text>

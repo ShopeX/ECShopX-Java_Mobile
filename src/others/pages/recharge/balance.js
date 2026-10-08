@@ -26,13 +26,16 @@ function DepositBalance() {
 
   const fetchData = async () => {
     try {
-      const [rulesRes, memberRes, infoRes, agreementRes] = await Promise.all([
-        api.member.getRechargeNumber().catch(() => ({ enabled: false })),
-        api.member.memberInfo().catch(() => null),
+      // deposit/info：deposit_yuan / month_consume_yuan / enabled / description_content
+      // rechargerules.enabled：充值入口开关 SSOT
+      const [infoRes, rulesRes, agreementRes] = await Promise.all([
         api.member.depositTotal().catch(() => null),
+        api.member.getRechargeNumber().catch(() => ({ enabled: false })),
         api.member.depositPayRule().catch(() => null)
       ])
-      const enabled = rulesRes?.enabled !== false
+
+      const enabled =
+        rulesRes?.enabled !== false && (infoRes == null || infoRes.enabled !== false)
       if (!enabled) {
         setState((draft) => {
           draft.depositEnabled = false
@@ -40,29 +43,33 @@ function DepositBalance() {
         Taro.showToast({ title: $t('ecx9887.not_open'), icon: 'none' })
         return
       }
-      const balanceYuan =
-        memberRes?.deposit != null ? ((memberRes.deposit || 0) / 100).toFixed(2) : '--'
-      const month =
-        infoRes?.month_consume != null
-          ? (Number(infoRes.month_consume) / 100).toFixed(2)
-          : infoRes?.month_spent != null
-            ? (Number(infoRes.month_spent) / 100).toFixed(2)
-            : infoRes?.consume_month != null
-              ? (Number(infoRes.consume_month) / 100).toFixed(2)
-              : '0.00'
+
+      let balanceYuan = '--'
+      if (infoRes?.deposit_yuan != null && infoRes.deposit_yuan !== '') {
+        balanceYuan = Number(infoRes.deposit_yuan).toFixed(2)
+      } else if (infoRes?.deposit != null && infoRes.deposit !== '') {
+        balanceYuan = (Number(infoRes.deposit) / 100).toFixed(2)
+      }
+
+      let month = '0.00'
+      if (infoRes?.month_consume_yuan != null && infoRes.month_consume_yuan !== '') {
+        month = Number(infoRes.month_consume_yuan).toFixed(2)
+      }
+
       const desc =
+        infoRes?.description_content ||
         agreementRes?.description_content ||
         agreementRes?.description ||
-        agreementRes?.content ||
         ''
+
       setState((draft) => {
         draft.depositEnabled = true
         draft.balance = balanceYuan
         draft.monthSpent = month
         draft.description = desc
-        draft.loadError = !memberRes
+        draft.loadError = !infoRes
       })
-      if (!memberRes) {
+      if (!infoRes) {
         Taro.showToast({ title: $t('ecx9887.balance_load_fail'), icon: 'none' })
       }
     } catch (e) {

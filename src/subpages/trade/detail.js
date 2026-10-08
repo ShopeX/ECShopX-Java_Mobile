@@ -599,7 +599,7 @@ function TradeDetail(props) {
       renderFloat={<FloatSalesperson />}
     >
       {info && (
-        <ScrollView className='trade-detail-scroll' scrollY>
+        <View className='trade-detail-scroll' scrollY>
           <View className='trade-status'>
             {info && (
               <View className='trade-status-desc'>
@@ -1050,7 +1050,7 @@ function TradeDetail(props) {
               onAdd={handleRecommendAdd}
             />
           )}
-        </ScrollView>
+        </View>
       )}
 
       {info?.orderStatus === 'NOTPAY' && !isPrepaidPurchaseOrder && (
