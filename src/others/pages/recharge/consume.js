@@ -1,6 +1,9 @@
 /**
  * Copyright © ShopeX （http://www.shopex.cn）. All rights reserved.
  * See LICENSE file for license details.
+ *
+ * UI: Figma 34:11 余额支付订单查询 / 消费记录
+ * 数据：储值支付订单走 trade.list + pay_type=deposit（设计需店名/商品图/操作按钮）
  */
 import React, { useEffect, useRef } from 'react'
 import Taro from '@tarojs/taro'
@@ -9,8 +12,9 @@ import { useImmer } from 'use-immer'
 import { SpPage, SpScrollView } from '@/components'
 import api from '@/api'
 import doc from '@/doc'
-import { pickBy, formatTime } from '@/utils'
-import { useTranslation, $t } from '@/i18n'
+import { pickBy, classNames } from '@/utils'
+import { useTranslation, $t, ti } from '@/i18n'
+import tradeHooks from '@/subpages/trade/hooks'
 import './consume.scss'
 
 const TABS = [
@@ -23,6 +27,7 @@ const TABS = [
 function DepositConsume() {
   useTranslation()
   const listRef = useRef()
+  const { getTradeAction } = tradeHooks()
   const [state, setState] = useImmer({
     status: '0',
     list: [],
@@ -44,16 +49,14 @@ function DepositConsume() {
 
   const fetch = async ({ pageIndex, pageSize }) => {
     try {
-      const params = {
+      const res = await api.trade.list({
         page: pageIndex,
         pageSize,
         order_type: 'normal',
         status,
         pay_type: 'deposit'
-      }
-      const res = await api.trade.list(params)
+      })
       let rawList = res?.list || []
-      // 后端若未按 pay_type 过滤，前端兜底
       rawList = rawList.filter((item) => {
         const payType = item.pay_type || item.payment_type || item.payType
         return !payType || payType === 'deposit'
@@ -74,7 +77,23 @@ function DepositConsume() {
 
   const goDetail = (orderId) => {
     if (!orderId) return
-    Taro.navigateTo({ url: `/subpages/trade/detail?id=${orderId}` })
+    Taro.navigateTo({ url: `/subpages/trade/detail?order_id=${orderId}` })
+  }
+
+  const onActionClick = (e, btn, info) => {
+    e?.stopPropagation?.()
+    const { key, action } = btn
+    if (
+      key === 'evaluate' ||
+      key === 'logistics' ||
+      key === 'changeOffline' ||
+      key === 'invoice_apply' ||
+      key === 'invoice_detail'
+    ) {
+      action?.(info)
+      return
+    }
+    goDetail(info.orderId)
   }
 
   return (
@@ -83,14 +102,16 @@ function DepositConsume() {
         {TABS.map((tab) => (
           <View
             key={tab.value}
-            className={`page-deposit-consume__tab ${status === tab.value ? 'is-active' : ''}`}
+            className={classNames('page-deposit-consume__tab', {
+              'is-active': status === tab.value
+            })}
             onClick={() =>
               setState((draft) => {
                 draft.status = tab.value
               })
             }
           >
-            {$t(tab.labelKey)}
+            <Text className='page-deposit-consume__tab-txt'>{$t(tab.labelKey)}</Text>
           </View>
         ))}
       </View>
@@ -117,13 +138,25 @@ function DepositConsume() {
           ref={listRef}
           auto
           fetch={fetch}
-          renderEmpty={<View className='page-deposit-consume__empty'>{$t('ecx9887.no_consume')}</View>}
+          renderEmpty={
+            <View className='page-deposit-consume__empty'>{$t('ecx9887.no_consume')}</View>
+          }
         >
           {list.map((item) => {
             const goods = item.items?.[0] || {}
             const statusText = item.orderStatusMsg || item.orderStatus || ''
-            const isWarn = String(statusText).includes('退')
+            const isWarn =
+              String(statusText).includes('退') || String(statusText).includes('取消')
             const orderId = item.orderId
+            const shopName =
+              item.distributorName || item.distributorInfo?.name || ''
+            const totalNum = (item.items || []).reduce(
+              (sum, g) => sum + Number(g.num || 0),
+              0
+            )
+            const unitPrice = Number(goods.price || 0)
+            const btns = getTradeAction(item) || []
+
             return (
               <View
                 key={orderId}
@@ -131,43 +164,69 @@ function DepositConsume() {
                 onClick={() => goDetail(orderId)}
               >
                 <View className='page-deposit-consume__hd'>
-                  <Text className='page-deposit-consume__shop'>
-                    {item.distributorName || item.distributorInfo?.name || ''}
-                  </Text>
-                  <Text className={`page-deposit-consume__status ${isWarn ? 'is-warn' : ''}`}>
+                  <Text className='page-deposit-consume__shop'>{shopName}</Text>
+                  <Text
+                    className={classNames('page-deposit-consume__status', {
+                      'is-warn': isWarn
+                    })}
+                  >
                     {statusText}
                   </Text>
                 </View>
-                <View className='page-deposit-consume__order-no'>订单编号: {orderId || ''}</View>
+
+                <View className='page-deposit-consume__order-no'>
+                  {ti('ecx9887.order_no', [orderId || ''])}
+                </View>
+
                 <View className='page-deposit-consume__goods'>
-                  {!!goods.pic && (
-                    <Image
-                      className='page-deposit-consume__thumb'
-                      src={goods.pic}
-                      mode='aspectFill'
-                    />
-                  )}
-                  <Text className='page-deposit-consume__goods-name'>{goods.itemName || ''}</Text>
-                  <View className='page-deposit-consume__price'>
-                    <View>¥{Number(goods.price || item.totalFee || 0).toFixed(2)}</View>
-                    <View className='page-deposit-consume__qty'>x{goods.num || 1}</View>
+                  <Image
+                    className='page-deposit-consume__thumb'
+                    src={goods.pic || ''}
+                    mode='aspectFill'
+                  />
+                  <View className='page-deposit-consume__goods-main'>
+                    <View className='page-deposit-consume__goods-top'>
+                      <Text className='page-deposit-consume__goods-name'>
+                        {goods.itemName || ''}
+                      </Text>
+                      <Text className='page-deposit-consume__goods-price'>
+                        ¥ {unitPrice.toFixed(2)}
+                      </Text>
+                    </View>
+                    <Text className='page-deposit-consume__qty'>x {goods.num || 1}</Text>
                   </View>
                 </View>
+
                 <View className='page-deposit-consume__ft'>
-                  <Text>
-                    {item.createTime
-                      ? formatTime(
-                          String(item.createTime).length < 13
-                            ? item.createTime * 1000
-                            : item.createTime
-                        )
-                      : item.createdTime || ''}
+                  <Text className='page-deposit-consume__time'>
+                    {item.createDate || item.createdTime || ''}
                   </Text>
-                  <Text>
-                    共{item.items?.length || 1}件 实付金额 ¥
-                    {Number(item.totalFee || 0).toFixed(2)}
-                  </Text>
+                  <View className='page-deposit-consume__summary'>
+                    <Text className='page-deposit-consume__count'>
+                      {ti('ecx9887.consume_count', [totalNum || 1])}
+                    </Text>
+                    <Text className='page-deposit-consume__pay-label'>
+                      {$t('ecx9887.paid_amount')}
+                    </Text>
+                    <Text className='page-deposit-consume__pay-value'>
+                      ¥ {Number(item.totalFee || 0).toFixed(2)}
+                    </Text>
+                  </View>
                 </View>
+
+                {btns.length > 0 ? (
+                  <View className='page-deposit-consume__actions'>
+                    {btns.map((btn) => (
+                      <View
+                        key={btn.key}
+                        className='page-deposit-consume__btn'
+                        onClick={(e) => onActionClick(e, btn, item)}
+                      >
+                        <Text className='page-deposit-consume__btn-txt'>{btn.title}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             )
           })}
