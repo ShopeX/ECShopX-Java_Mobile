@@ -4,9 +4,9 @@
  */
 import React, { useEffect } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { View, Text, RichText } from '@tarojs/components'
+import { View, Text } from '@tarojs/components'
 import { useImmer } from 'use-immer'
-import { SpPage } from '@/components'
+import { SpPage, SpHtml } from '@/components'
 import api from '@/api'
 import { useTranslation, $t } from '@/i18n'
 import './balance.scss'
@@ -136,7 +136,9 @@ function DepositBalance() {
       {!!description && (
         <View className='page-deposit-balance__desc'>
           <View className='page-deposit-balance__desc-title'>{$t('ecx9887.deposit_desc')}</View>
-          <RichText className='page-deposit-balance__desc-body' nodes={description} />
+          <View className='page-deposit-balance__desc-body'>
+            <SpHtml content={description} />
+          </View>
         </View>
       )}
     </SpPage>
