@@ -10,16 +10,13 @@ import {
   SpPage,
   SpPrice,
   SpCell,
-  SpOrderItem,
   SpGoodsCell,
-  SpFloatLayout,
-  SpNumberKeyBoard,
   SpDeliver,
   SpRecommend,
   SpSkuSelect,
   SpInput as AtInput
 } from '@/components'
-import { View, Text, Picker, ScrollView } from '@tarojs/components'
+import { View, Text, Picker } from '@tarojs/components'
 import { changeCoupon, changeZitiAddress } from '@/store/slices/cart'
 import { updateChooseAddress } from '@/store/slices/user'
 import { changeZitiStore } from '@/store/slices/shop'
@@ -28,11 +25,8 @@ import {
   isWeixin,
   pickBy,
   authSetting,
-  merchantIsvaild,
   showToast,
   isWeb,
-  redirectUrl,
-  isAPP,
   isWxWeb,
   log,
   isEmpty,
@@ -60,9 +54,7 @@ import S from '@/spx'
 import { useTranslation, $t, ti } from '@/i18n'
 
 import { initialState } from './const'
-import CompDeliver from './comps/comp-deliver'
 import CompSelectPackage from './comps/comp-selectpackage'
-import CompPaymentPicker from './comps/comp-paymentpicker'
 import CompPointUse from './comps/comp-pointuse'
 import CompCheckoutPayment from './comps/comp-checkout-payment'
 
@@ -208,9 +200,8 @@ function CartCheckout(props) {
       }
       let invoice_title = ''
       if (params.company_title) {
-        invoice_title = `${
-          params.invoice_type_code == '02' ? $t('71426282.56b771') : $t('71426282.96d7f2')
-        }(${params.company_title})`
+        invoice_title = `${params.invoice_type_code == '02' ? $t('71426282.56b771') : $t('71426282.96d7f2')
+          }(${params.company_title})`
       }
       setState((draft) => {
         draft.invoiceTitle = invoice_title
@@ -251,12 +242,8 @@ function CartCheckout(props) {
   }, [payType, point_use, address, coupon, zitiAddress, receiptType, paramsInfo.invoice_content])
 
   useEffect(() => {
-    if (isPackageOpend || openCashier || isPointOpenModal) {
-      pageRef.current.pageLock()
-    } else {
-      pageRef.current.pageUnLock()
-    }
-  }, [isPackageOpend, openCashier, isPointOpenModal])
+    pageRef.current.pageLock()
+  }, [])
 
   // 是否需要包装
   const getTradeSetting = async () => {
