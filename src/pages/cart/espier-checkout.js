@@ -10,10 +10,7 @@ import {
   SpPage,
   SpPrice,
   SpCell,
-  SpOrderItem,
   SpGoodsCell,
-  SpFloatLayout,
-  SpNumberKeyBoard,
   SpDeliver,
   SpRecommend,
   SpSkuSelect,
@@ -28,11 +25,8 @@ import {
   isWeixin,
   pickBy,
   authSetting,
-  merchantIsvaild,
   showToast,
   isWeb,
-  redirectUrl,
-  isAPP,
   isWxWeb,
   log,
   isEmpty,
@@ -60,9 +54,7 @@ import S from '@/spx'
 import { useTranslation, $t, ti } from '@/i18n'
 
 import { initialState } from './const'
-import CompDeliver from './comps/comp-deliver'
 import CompSelectPackage from './comps/comp-selectpackage'
-import CompPaymentPicker from './comps/comp-paymentpicker'
 import CompPointUse from './comps/comp-pointuse'
 import CompCheckoutPayment from './comps/comp-checkout-payment'
 
@@ -96,7 +88,7 @@ function CartCheckout(props) {
   const { i18n } = useTranslation()
   const $instance = getCurrentInstance() || {}
   const { updateAddress } = useLocation()
-  const { isLogin, getUserInfoAuth } = useLogin({
+  const { isLogin } = useLogin({
     autoLogin: true,
     loginSuccess: () => {
       updateAddress()
@@ -109,7 +101,6 @@ function CartCheckout(props) {
 
   const dispatch = useDispatch()
   const pageRef = useRef()
-  const calc = useRef(false)
   const deliverRef = useRef()
   const checkoutPaymentRef = useRef({})
   /** 用户切换配送方式后，取消确认时回退配送方式 */
@@ -135,19 +126,15 @@ function CartCheckout(props) {
     detailInfo,
     payType,
     payChannel,
-    paymentName,
     submitLoading,
     totalInfo,
     shoppingGuideData,
     receiptType,
-    distributorInfo,
     invoiceTitle,
     packInfo,
-    disabledPayment,
     paramsInfo,
     couponInfo,
     remark,
-    defalutPaytype,
     isPointOpenModal,
     point_use,
     pointInfo,
@@ -161,8 +148,6 @@ function CartCheckout(props) {
     community,
     isNeedPackage,
     isPackageOpend,
-    isPaymentOpend,
-    openCashier,
     buildingNumber,
     houseNumber, // 房号
     routerParams, // 路由参数
@@ -178,17 +163,14 @@ function CartCheckout(props) {
   const {
     type = routerParams.type,
     shop_type = routerParams.shop_type,
-    order_type = 'normal',
     shop_id = routerParams.shop_id,
     cart_type = routerParams.cart_type,
     seckill_id = routerParams.seckill_id,
     ticket = routerParams.ticket,
-    pay_type,
     bargain_id = routerParams.bargain_id, // 砍价活动id
     team_id = routerParams.team_id,
     group_id = routerParams.group_id, // 团购id
     source = routerParams.source,
-    scene, // 情景值
     goodType = routerParams.goodType,
     launchScene = routerParams.launchScene
   } = $instance?.router?.params || {}
@@ -251,12 +233,8 @@ function CartCheckout(props) {
   }, [payType, point_use, address, coupon, zitiAddress, receiptType, paramsInfo.invoice_content])
 
   useEffect(() => {
-    if (isPackageOpend || openCashier || isPointOpenModal) {
-      pageRef.current.pageLock()
-    } else {
-      pageRef.current.pageUnLock()
-    }
-  }, [isPackageOpend, openCashier, isPointOpenModal])
+    pageRef.current.pageLock()
+  }, [])
 
   // 是否需要包装
   const getTradeSetting = async () => {
@@ -731,12 +709,6 @@ function CartCheckout(props) {
     // dispatch(changeCoupon(couponInfo))
   }
 
-  const handlePaymentShow = () => {
-    setState((draft) => {
-      // draft.isPaymentOpend = true
-      draft.openCashier = true
-    })
-  }
 
   // 商家留言
   const handleRemarkChange = (val) => {
@@ -1354,7 +1326,7 @@ function CartCheckout(props) {
     console.log(couponInfo)
     const _coupon = coupon || couponInfo
     if (!isEmpty(_coupon)) {
-      const { coupon_id, coupon_code, title } = _coupon
+      const { coupon_code } = _coupon
       cus_parmas.not_use_coupon = coupon_code ? 0 : 1
       if (coupon_code) {
         cus_parmas.coupon_discount = coupon_code
@@ -1443,13 +1415,6 @@ function CartCheckout(props) {
     })
   }
 
-  const getPayChannelLabel = () => {
-    if (payChannel == 'offline_pay') {
-      return paymentName
-    } else {
-      return payChannel ? PAYMENT_TYPE()[payChannel] : $t('edc703ce.708c9d')
-    }
-  }
 
   const orderSubmitDisabled = () => {
     if (receiptType == 'ziti') {
