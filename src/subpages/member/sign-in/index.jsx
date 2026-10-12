@@ -87,7 +87,6 @@ function SignInPage() {
     monthTitle,
     cumulativeDays,
     todaySigned,
-    remindEnabled,
     subscribeAccepted,
     remindTmplIds,
     rules,
@@ -247,8 +246,8 @@ function SignInPage() {
     if (!ensureLogin()) return
     if (!remindTmplIds.length) return
 
-    // 已开启 → 关闭开关
-    if (remindEnabled) {
+    // 已订阅态以 subscribe_accepted 为准 → 关闭
+    if (subscribeAccepted) {
       try {
         const res = await updateSignRemind({ enabled: false })
         setState((draft) => {
@@ -265,17 +264,15 @@ function SignInPage() {
     // 未完成微信订阅授权 → 先拉起订阅面板，再回写 subscribe-callback
     let tmplIds = remindTmplIds
     let newlyAccepted = false
-    if (!subscribeAccepted) {
-      tmplIds = tmplIds.length ? tmplIds : await loadRemindTemplate()
-      if (!tmplIds.length) {
-        showToast($t('2de1ca1c.624a34'))
-        return
-      }
-      newlyAccepted = await requestSubscribe(tmplIds)
-      if (!newlyAccepted) {
-        showToast($t('2de1ca1c.088efa'))
-        return
-      }
+    tmplIds = tmplIds.length ? tmplIds : await loadRemindTemplate()
+    if (!tmplIds.length) {
+      showToast($t('2de1ca1c.624a34'))
+      return
+    }
+    newlyAccepted = await requestSubscribe(tmplIds)
+    if (!newlyAccepted) {
+      showToast($t('2de1ca1c.088efa'))
+      return
     }
 
     try {
@@ -295,7 +292,7 @@ function SignInPage() {
   }
 
   const showRemindBtn = isWeixin && remindTmplIds.length > 0
-  const remindBtnText = remindEnabled ? $t('2de1ca1c.d81371') : $t('2de1ca1c.57b79e')
+  const remindBtnText = subscribeAccepted ? $t('2de1ca1c.d81371') : $t('2de1ca1c.57b79e')
 
   const openMonthRecords = async (month) => {
     const target = month || dayjs().format('YYYY-MM')
@@ -488,7 +485,7 @@ function SignInPage() {
             <Text className='sign-in__daily-title'>{monthTitle || $t('2de1ca1c.c9da9b')}</Text>
             {showRemindBtn && (
               <View
-                className={classNames('sign-in__remind', { 'is-on': remindEnabled })}
+                className={classNames('sign-in__remind', { 'is-on': subscribeAccepted })}
                 onClick={handleToggleRemind}
               >
                 <Text className='iconfont icon-notifications_active sign-in__remind-icon' />
