@@ -10,13 +10,14 @@ import {
   SpPage,
   SpPrice,
   SpCell,
+  SpCashier,
   SpGoodsCell,
   SpDeliver,
   SpRecommend,
   SpSkuSelect,
   SpInput as AtInput
 } from '@/components'
-import { View, Text, Picker, ScrollView } from '@tarojs/components'
+import { View, Text, Picker } from '@tarojs/components'
 import { changeCoupon, changeZitiAddress } from '@/store/slices/cart'
 import { updateChooseAddress } from '@/store/slices/user'
 import { changeZitiStore } from '@/store/slices/shop'
@@ -233,7 +234,7 @@ function CartCheckout(props) {
   }, [payType, point_use, address, coupon, zitiAddress, receiptType, paramsInfo.invoice_content])
 
   useEffect(() => {
-    pageRef.current.pageLock()
+      pageRef.current.pageLock()
   }, [])
 
   // 是否需要包装
@@ -1510,7 +1511,7 @@ function CartCheckout(props) {
 
   return (
     <SpPage ref={pageRef} className='page-cart-checkout' renderFooter={renderFooter()}>
-      <ScrollView className='scroll-view-container' scrollY>
+      <View className='scroll-view-container' >
         {isObjectsValue(shoppingGuideData) && (
           <View className='shopping-guide__header'>
             {ti('edc703ce.a4919d', [shoppingGuideData.store_name, shoppingGuideData.name])}
@@ -1749,7 +1750,7 @@ function CartCheckout(props) {
         {!totalInfo?.prescription_status == 0 && (
           <View className='cart-checkout__title'>{$t('71426282.417975')}</View>
         )}
-      </ScrollView>
+      </View>
       <CompPointUse
         isOpened={isPointOpenModal}
         info={pointInfo}
