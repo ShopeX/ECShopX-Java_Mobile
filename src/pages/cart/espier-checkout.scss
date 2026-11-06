@@ -213,6 +213,52 @@ $margin24: 24px;
           color: #7a808a;
         }
       }
+
+      // 普通快递地址卡（Figma 2:35）：白底 + 下圆角，与上方 Tab 连成一体
+      // 只命中 SpDeliver 下直挂的 AddressChoose；同城配/自提（.store-module、.address-module）不受影响
+      > .address-picker {
+        background: #fff;
+        border-radius: 0 0 24px 24px;
+        overflow: hidden;
+
+        .address {
+          padding: 40px 32px;
+        }
+
+        .address-detail {
+          padding: 0;
+          font-size: 30px;
+          font-weight: 500;
+          line-height: 42px;
+          color: #1a1d20;
+        }
+
+        .user-info-trade {
+          margin-top: 8px;
+          font-size: 26px;
+          line-height: 36px;
+          color: #7a808a;
+
+          .name {
+            margin-right: 8px;
+          }
+        }
+
+        .icon-arrowRight {
+          font-size: 32px;
+          color: #7a808a;
+        }
+
+        .address-info__bd {
+          width: auto;
+          height: 80px;
+          line-height: 80px;
+          margin: 0;
+          border: 0;
+          font-size: 28px;
+          color: #7a808a;
+        }
+      }
     }
   }
 

@@ -731,7 +731,7 @@ SpPage.defaultProps = {
   title: '', // 页面导航标题
   renderFooter: null,
   renderFloat: null,
-  showpoweredBy: true,
+  showpoweredBy: false,
   onScrollToTop: () => {},
   nearbyText: '',
   onSearchConfirm: null
