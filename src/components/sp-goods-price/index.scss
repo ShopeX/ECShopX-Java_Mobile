@@ -54,4 +54,35 @@
     display: flex;
     align-items: center;
   }
+
+  &--presale {
+    /* 会员价 / VIP / SVIP：跟在售价下一行 */
+    .member-price-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+
+      .sp-price__symbol,
+      .sp-price__int,
+      .sp-price__decimal {
+        color: #333333;
+      }
+    }
+
+    .goods-price--presale {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+    .mkt-price {
+      margin-left: 0;
+      .sp-price__symbol,
+      .sp-price__int,
+      .sp-price__decimal {
+        color: #99a1af;
+      }
+    }
+  }
 }

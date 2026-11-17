@@ -5,7 +5,7 @@
 import { useSelector, useDispatch } from 'react-redux'
 import Taro, { getCurrentInstance } from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
-import { SpButton, SpLogin } from '@/components'
+import { SpButton, SpLogin, SpPrice } from '@/components'
 import { classNames, navigateTo, showToast, isWeb } from '@/utils'
 import { addCart } from '@/store/slices/cart'
 import { ACTIVITY_LIST, BUY_TOOL_BTNS } from '@/consts'
@@ -14,29 +14,6 @@ import api from '@/api'
 import { useTranslation, $t } from '@/i18n'
 import './comp-buytoolbar.scss'
 
-/** BUY_TOOL_BTNS 的 `key` → i18n 文案键（与 consts 中文一致） */
-const BUY_TOOLBAR_TITLE_I18N = {
-  notice: '91cdd6e0.46a6b2',
-  subscribe: '91cdd6e0.6a26cf',
-  addcart: '91cdd6e0.62d369',
-  fastbuy: '4d1e9bfe.5fd2f9',
-  gift: '91cdd6e0.235979',
-  activity_will_start: '91cdd6e0.689272',
-  activity_fast_buy: '4d1e9bfe.d8a40b',
-  activity_buy: '4d1e9bfe.5fd2f9',
-  activity_group_buy: '4d1e9bfe.ccb0dd',
-  exchange: '4d1e9bfe.525bb2',
-  exchange_point: '4d1e9bfe.525bb2',
-  only_show: '91cdd6e0.820df2',
-  nostore: '91cdd6e0.7cfe76',
-  share: '91cdd6e0.e2829e'
-}
-
-function buyToolbarBtnTitle(item) {
-  const k = BUY_TOOLBAR_TITLE_I18N[item.key]
-  return k ? $t(k) : item.title
-}
-
 function CompGoodsBuyToolbar(props) {
   useTranslation()
   console.log('BUY_TOOL_BTNS', BUY_TOOL_BTNS)
@@ -44,9 +21,11 @@ function CompGoodsBuyToolbar(props) {
     onAddCart = () => {},
     onFastBuy = () => {},
     info,
+    presaleView = null,
     onChange = () => {},
     onSubscribe = () => {}
   } = props
+  const activePresaleView = presaleView || info?.presaleView
   const { cartCount = 0 } = useSelector((state) => state.cart)
   const { favs = [] } = useSelector((state) => state.user)
   const $instance = getCurrentInstance() || {}
@@ -69,6 +48,48 @@ function CompGoodsBuyToolbar(props) {
       btns.push(BUY_TOOL_BTNS().ONLY_SHOW)
       return
     }
+
+    if (info.isGift) {
+      btns.push(BUY_TOOL_BTNS().GIFT)
+      return
+    }
+
+    const isPresaleGoods =
+      activePresaleView?.isPresale && !ACTIVITY_LIST()[info.activityType]
+
+    if (isPresaleGoods) {
+      const presaleBtns = BUY_TOOL_BTNS()
+      if (info.store == 0) {
+        btns.push(presaleBtns.PRESALE_NO_STORE)
+        return
+      }
+      if (activePresaleView.payPhase === 'not_started') {
+        // 已订阅态只认预售专用字段，避免和到货通知订阅混用
+        const presaleSubscribed = info.presaleSubscribe
+        if (isWeb) {
+          btns.push(presaleBtns.PRESALE_NOT_STARTED)
+        } else if (presaleSubscribed) {
+          btns.push(presaleBtns.PRESALE_SUBSCRIBED)
+        } else {
+          btns.push(presaleBtns.PRESALE_SUBSCRIBE)
+        }
+        return
+      }
+      if (activePresaleView.payPhase === 'ended') {
+        btns.push(presaleBtns.PRESALE_ENDED)
+        return
+      }
+      if (activePresaleView.mode === 'deposit') {
+        btns.push({
+          ...presaleBtns.PRESALE_DEPOSIT,
+          depositCents: activePresaleView.depositAmountCents
+        })
+      } else {
+        btns.push(presaleBtns.PRESALE_FAST_BUY)
+      }
+      return
+    }
+
     if (info.store == 0) {
       // H5：与 Web 一致展示无货；小程序保留到货通知订阅
       if (isWeb) {
@@ -78,11 +99,6 @@ function CompGoodsBuyToolbar(props) {
       } else {
         btns.push(BUY_TOOL_BTNS().NOTICE)
       }
-      return
-    }
-
-    if (info.isGift) {
-      btns.push(BUY_TOOL_BTNS().GIFT)
       return
     }
 
@@ -120,7 +136,33 @@ function CompGoodsBuyToolbar(props) {
   const onChangeLogin = async ({ key }) => {
     const { dtid, card_id, user_card_id } = $instance?.router?.params
     console.log('onChangeLogin:', key)
-    if (key == 'notice') {
+    if (key === 'presale_subscribe') {
+      if (info.presaleSubscribe) return false
+
+      if (isWeb) {
+        showToast($t('21544271.a793a0'))
+        return
+      }
+
+      try {
+        await api.user.subscribePresale(info.itemId, { distributor_id: dtid })
+        const { template_id } = await api.user.newWxaMsgTmpl({
+          temp_name: 'yykweishop',
+          source_type: 'goods'
+        })
+        Taro.requestSubscribeMessage({
+          tmplIds: template_id,
+          success: () => {
+            onSubscribe('presale_subscribe')
+            showToast($t('21544271.9f91d7'))
+          },
+          // 用户拒绝订阅消息时不置「已订阅」，下次还能再点
+          fail: () => {}
+        })
+      } catch (e) {
+        showToast(e?.message || $t('21544271.a793a0'))
+      }
+    } else if (key == 'notice') {
       const { subscribe } = info
       if (subscribe) return false
 
@@ -177,11 +219,10 @@ function CompGoodsBuyToolbar(props) {
 
   const isFaved = favs.findIndex((item) => item.item_id == info.itemId) > -1
   return (
-    <View className='comp-goodsbuytoolbar'>
+    <View className='comp-goodsbuytoolbar comp-goodsbuytoolbar--detail'>
       <SpLogin className='shoucang-wrap' onChange={onChangeCollection.bind(this)}>
         <View className='toolbar-item'>
           <Text className={classNames('iconfont', isFaved ? 'icon-star_on' : 'icon-star')}></Text>
-          <Text className='toolbar-item-txt'>{$t('21544271.ae336c')}</Text>
         </View>
       </SpLogin>
       <View
@@ -189,7 +230,6 @@ function CompGoodsBuyToolbar(props) {
         onClick={navigateTo.bind(this, '/pages/cart/espier-index?showBack=1')}
       >
         <Text className='iconfont icon-cart'></Text>
-        <Text className='toolbar-item-txt'>{$t('21544271.c017be')}</Text>
         {cartCount > 0 && <Text className='cart-count'>{cartCount}</Text>}
       </View>
       <View
@@ -204,17 +244,37 @@ function CompGoodsBuyToolbar(props) {
                 className={classNames('btn-item', `btn-${item.btnStatus}`)}
                 key={`btn-item__${index}`}
               >
-                {buyToolbarBtnTitle(item)}
+                {item.title}
               </View>
             )
           } else {
             return (
               <SpLogin
-                className={classNames('btn-item', `btn-${item.btnStatus}`)}
+                className={classNames('btn-item', `btn-${item.btnStatus}`, {
+                  'btn-item--presale-dark':
+                    item.key === 'presale_deposit' || item.key === 'presale_subscribe'
+                })}
                 onChange={onChangeLogin.bind(this, item)}
                 key={`btn-item__${index}`}
               >
-                <View className='btn-item-txt'>{buyToolbarBtnTitle(item)}</View>
+                <View className='btn-item-txt'>
+                  {item.key === 'presale_deposit' && item.depositCents > 0 ? (
+                    <View className='presale-deposit-btn'>
+                      <SpPrice
+                        unit='cent'
+                        value={item.depositCents}
+                        size={36}
+                        weight={600}
+                        color='#ffffff'
+                      />
+                      <Text className='presale-deposit-btn__label'>
+                        {item.title}
+                      </Text>
+                    </View>
+                  ) : (
+                    item.title
+                  )}
+                </View>
               </SpLogin>
             )
           }

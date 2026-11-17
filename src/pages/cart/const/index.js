@@ -58,6 +58,8 @@ export const initialState = {
   isPaymentOpend: false,
   isPackageOpend: false,
   isNeedPackage: false, // 是否需要打包
+  presaleCheckout: null,
+  presaleAgreed: false,
   openCashier: false,
   isPointOpenModal: false,
   routerParams: {},

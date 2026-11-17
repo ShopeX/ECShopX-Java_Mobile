@@ -90,7 +90,7 @@ function TradeList(props) {
       pager: { count: total },
       rate_status
     } = await api.trade.list(params)
-    const tempList = pickBy(list, doc.trade.TRADE_ITEM)
+    const tempList = pickBy(doc.presale.mapTradeListWithPresale(list), doc.trade.TRADE_ITEM)
     setState((draft) => {
       draft.tradeList = [...tradeList, ...tempList]
       draft.refresherTriggered = false

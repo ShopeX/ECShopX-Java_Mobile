@@ -166,7 +166,8 @@ export default (props) => {
     invoiceAble,
     invoiceId,
     offlinePayCheckStatus,
-    prescriptionStatus
+    prescriptionStatus,
+    presale
   }) => {
     const btns = []
     const isData = receiptType == 'dada'
@@ -194,7 +195,11 @@ export default (props) => {
       if (prescriptionStatus == 2 || prescriptionStatus == 0) {
         // 0: 商品不是处方药
         // 2: 商品是处方药，并且已经开方
-        btns.push(tradeActionBtns.PAY)
+        const payBtn = { ...tradeActionBtns.PAY }
+        if (presale?.canPayTail || presale?.payNode === 'tail') {
+          payBtn.title = $t('c10653e1.a00116')
+        }
+        btns.push(payBtn)
       }
     } else if (orderStatus == 'PAYED') {
       if (canApplyCancel && deliveryStatus != 'PARTAIL') {

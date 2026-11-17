@@ -15,7 +15,15 @@ import { ORDER_STATUS_INFO, PAYMENT_TYPE, ORDER_DADA_STATUS, SG_ROUTER_PARAMS } 
 import dayjs from 'dayjs'
 import { usePayment, useNavigation, collectMainItemIds, normalizeRecommendItems, resolveRecommendDistributorId } from '@/hooks'
 import { useTranslation, $t, ti, i18n } from '@/i18n'
-import { pickBy, copyText, showToast, isArray, getCurrencySymbol, getDistributorId } from '@/utils'
+import {
+  pickBy,
+  copyText,
+  showToast,
+  isArray,
+  getCurrencySymbol,
+  getDistributorId,
+  getPresaleTagI18nKey
+} from '@/utils'
 import S from '@/spx'
 import FloatSalesperson from '@/subpages/store/comps/float-salesperson'
 import {
@@ -26,6 +34,7 @@ import tradeHooks from './hooks'
 import CompTradeCancel from './comps/comp-tradecancel'
 import CompWriteOffCode from './comps/comp-writeoff-code'
 import CompTrackDetail from './comps/comp-track-detail'
+import CompPresaleFlow from './comps/comp-presale-flow'
 import './detail.scss'
 
 const initialState = {
@@ -135,8 +144,10 @@ function TradeDetail(props) {
 
   const fetch = async () => {
     const { order_id } = await parameter()
-    const { distributor, orderInfo, tradeInfo, cancelData } = await api.trade.detail(order_id)
-    const _orderInfo = pickBy(orderInfo, doc.trade.TRADE_ITEM)
+    const { distributor, orderInfo, tradeInfo, cancelData, presaleDetail } =
+      await api.trade.detail(order_id)
+    const mergedOrderInfo = doc.presale.mergePresaleDetailForOrder(orderInfo, presaleDetail)
+    const _orderInfo = pickBy(mergedOrderInfo, doc.trade.TRADE_ITEM)
     // 自提订单未核销，开启websocket监听核销状态
     if (_orderInfo.receiptType == 'ziti' && _orderInfo.zitiStatus == 'PENDING') {
       onWebSocket()
@@ -445,6 +456,8 @@ function TradeDetail(props) {
     ) {
       //展示线下审核的一些状态 0 待处理;1 已审核;2 已拒绝;9 已取消
       return $t('34d31722.e92d29')
+    } else if (info.statusBadge) {
+      return info.statusBadge
     } else {
       return ORDER_STATUS_INFO()[info.orderStatus]?.msg
     }
@@ -590,6 +603,24 @@ function TradeDetail(props) {
     return <SpPrice value={value} size={28} {...extraProps} />
   }
 
+  const isPresaleOrder = Boolean(info?.presale?.isPresaleOrder)
+  const presalePayNode = info?.presale?.payNode || ''
+  // 全款预售没有分批支付流程，不展示顶部步骤卡
+  const isFullPresaleOrder = isPresaleOrder && info?.presale?.presaleMode === 'full'
+  // 待付尾款：头部展示支付时间区间，价格区展示「定金（已付）/尾款」
+  const isTailPayStage =
+    isPresaleOrder && presalePayNode === 'tail' && info?.orderStatus === 'NOTPAY'
+  const presaleDepositCents = Number(info?.presale?.depositPayableCents) || 0
+  const presaleTailCents =
+    Number(info?.presale?.currentPayableCents ?? info?.presale?.tailPayableCents) || 0
+  const presaleFlowSteps = (info?.flowSteps || []).map((step) => ({
+    ...step,
+    desc:
+      step?.key === 'deposit' && isPresaleOrder && presalePayNode === 'tail' && presaleDepositCents > 0
+        ? ti('34d31722.0e1294', [(presaleDepositCents / 100).toFixed(2)])
+        : ''
+  }))
+
   return (
     <SpPage
       className='page-trade-detail'
@@ -601,6 +632,9 @@ function TradeDetail(props) {
       {info && (
         <ScrollView className='trade-detail-scroll' scrollY>
           <View className='trade-status'>
+            {info?.flowSteps?.length > 0 && !isFullPresaleOrder ? (
+              <CompPresaleFlow steps={presaleFlowSteps} />
+            ) : null}
             {info && (
               <View className='trade-status-desc'>
                 <View className='trade-status-desc-box'>
@@ -639,9 +673,8 @@ function TradeDetail(props) {
               </View>
             )}
 
-            {isShowCancleTime() && (
+            {isShowCancleTime() && !isTailPayStage && (
               <View className='order-cancel-time'>
-                {$t('34d31722.1a9a7f')}
                 <AtCountdown
                   format={{
                     day: $t('34d31722.249aba'),
@@ -650,11 +683,20 @@ function TradeDetail(props) {
                     seconds: $t('34d31722.0c1fec')
                   }}
                   isShowDay={info.autoCancelSeconds > 86400}
+                  isShowHour={info.autoCancelSeconds >= 3600}
                   seconds={info.autoCancelSeconds}
                   onTimeUp={onCancelTradeTimeUp}
                 />
+                <Text className='order-cancel-time__text'>{$t('34d31722.a66777')}</Text>
               </View>
             )}
+
+            {isTailPayStage && info?.presale?.balancePayRangeText ? (
+              <View className='order-pay-time'>
+                <Text className='order-pay-time__label'>{$t('34d31722.ca25d2')}</Text>
+                <Text className='order-pay-time__value'>{info.presale.balancePayRangeText}</Text>
+              </View>
+            ) : null}
           </View>
 
           {info?.prescriptionStatus > 0 && (
@@ -706,7 +748,7 @@ function TradeDetail(props) {
             // 普通快递
             info?.receiptType == 'logistics' && (
               <View className='block-container address-info'>
-                <SpImage src='shouhuodizhi.png' width={60} height={60} />
+                <Text className='iconfont icon-spiritling-dingwei address-info__pin' />
                 <View className='receiver-address'>
                   <View className='name-mobile'>
                     <Text className='name'>{info?.receiverName}</Text>
@@ -848,6 +890,11 @@ function TradeDetail(props) {
                       ...goods,
                       orderClass: info.orderClass
                     }}
+                    presaleTag={
+                      info?.presale?.isPresaleOrder
+                        ? $t(getPresaleTagI18nKey(info.presale.presaleMode))
+                        : ''
+                    }
                     pointMode={isPrepaidPurchaseOrder}
                     onClick={onClickItem}
                   />
@@ -927,8 +974,17 @@ function TradeDetail(props) {
                     })()}
                   />
                 )}
+                {info?.presale?.hasCurrentPayable &&
+                  info?.orderStatus === 'NOTPAY' &&
+                  info?.presale?.payNode !== 'tail' && (
+                    <SpCell
+                      title={$t('c10653e1.a00118')}
+                      value={renderPurchasePrice(info.presale.currentPayable)}
+                    />
+                  )}
                 <SpCell
-                  title={$t('34d31722.c8b8ba')}
+                  className='trade-price-total'
+                  title={isPresaleOrder ? $t('7187dbd0.450efd') : $t('34d31722.c8b8ba')}
                   value={(() => {
                     if (info?.orderClass === 'pointsmall') {
                       return `${pointName} ${info?.point}${
@@ -941,6 +997,22 @@ function TradeDetail(props) {
                     }
                   })()}
                 />
+                {isTailPayStage ? (
+                  <View className='trade-price-presale'>
+                    {presaleDepositCents > 0 ? (
+                      <SpCell
+                        title={$t('34d31722.a26182')}
+                        value={<SpPrice unit='cent' value={presaleDepositCents} size={28} />}
+                      />
+                    ) : null}
+                    {presaleTailCents > 0 ? (
+                      <SpCell
+                        title={$t('34d31722.ef2eb5')}
+                        value={<SpPrice unit='cent' value={presaleTailCents} size={28} />}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
             )}
           </View>

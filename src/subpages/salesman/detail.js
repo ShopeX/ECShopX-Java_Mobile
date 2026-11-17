@@ -99,11 +99,12 @@ function TradeDetail(props) {
       isSalesmanPage: 1,
       promoter_user_id: userId
     }
-    const { distributor, orderInfo, tradeInfo, cancelData } = await api.trade.detail(
+    const { distributor, orderInfo, tradeInfo, cancelData, presaleDetail } = await api.trade.detail(
       order_id,
       params
     )
-    const _orderInfo = pickBy(orderInfo, doc.trade.TRADE_ITEM)
+    const mergedOrderInfo = doc.presale.mergePresaleDetailForOrder(orderInfo, presaleDetail)
+    const _orderInfo = pickBy(mergedOrderInfo, doc.trade.TRADE_ITEM)
     // 自提订单未核销，开启websocket监听核销状态
     if (_orderInfo.receiptType == 'ziti' && _orderInfo.zitiStatus == 'PENDING') {
       onWebSocket()

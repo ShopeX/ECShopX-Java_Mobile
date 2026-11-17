@@ -18,7 +18,8 @@ import {
   VERSION_PLATFORM,
   VERSION_IN_PURCHASE,
   isWeixin,
-  collectLimitedBuyTagTexts
+  collectLimitedBuyTagTexts,
+  getPresaleTagI18nKey
 } from '@/utils'
 import { PROMOTION_TAG } from '@/consts'
 import { $t } from '@/i18n'
@@ -215,15 +216,22 @@ function SpGoodsItem(props) {
         {/* 促销活动标签（含商品限购 limited_buy） */}
         {showPromotion &&
           (() => {
+            const presaleMode = info.presale?.tagType || info.presale?.presaleView?.mode
+            const showPresaleTag = Boolean(info.presaleFlag)
             const limitedBuyTags = collectLimitedBuyTagTexts(info)
             const promotionItems = (info.promotion || []).filter((item) => {
               const type = item?.tag_type || item?.marketing_type
               return type !== 'limited_buy'
             })
-            const hasPromo = limitedBuyTags.length > 0 || promotionItems.length > 0
+            const hasPromo = showPresaleTag || limitedBuyTags.length > 0 || promotionItems.length > 0
             if (!hasPromo) return null
             return (
               <View className='promotions'>
+                {showPresaleTag ? (
+                  <Text className='promotion-tag promotion-tag--presale'>
+                    {$t(getPresaleTagI18nKey(presaleMode || 'full'))}
+                  </Text>
+                ) : null}
                 {limitedBuyTags.map((text, index) => (
                   <Text className='promotion-tag' key={`limited-buy-tag__${index}`}>
                     {text}
@@ -354,7 +362,7 @@ function SpGoodsItem(props) {
               </View>
             )*/}
 
-            {showAddCart ? (
+            {showAddCart && !info.presaleFlag ? (
               <View onClick={(e) => e.stopPropagation()}>
                 <SpLogin onChange={() => onAddToCart(info)}>
                   <View className='add-cart-btn'>

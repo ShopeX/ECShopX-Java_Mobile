@@ -10,6 +10,18 @@
   .tradeitem-bd {
     flex: 1;
   }
+  .trade-presale-tag {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 8px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-size: 20px;
+    line-height: 24px;
+  }
+
   .goods-info-hd {
     display: flex;
     justify-content: space-between;

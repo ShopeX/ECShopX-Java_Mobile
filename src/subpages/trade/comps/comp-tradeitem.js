@@ -8,7 +8,7 @@ import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { AtButton } from 'taro-ui'
 import { SpPrice, SpTradeItem } from '@/components'
-import { VERSION_STANDARD } from '@/utils'
+import { VERSION_STANDARD, getPresaleTagI18nKey } from '@/utils'
 import { useTranslation, $t, ti } from '@/i18n'
 import { isEmployeePurchasePrepaidOrder } from '@/subpages/purchase/utils/purchase-mode'
 import tradeHooks from '../hooks'
@@ -31,8 +31,12 @@ function CompTradeItem(props) {
     orderClass,
     point,
     distributorId,
-    employeePurchaseTag
+    employeePurchaseTag,
+    statusBadge,
+    presale,
+    orderStatus
   } = info
+  const displayStatus = statusBadge || orderStatusMsg
   const { pointName } = useSelector((state) => state.sys)
 
   const btns = getTradeAction(info)
@@ -80,6 +84,17 @@ function CompTradeItem(props) {
   }
 
   const totalNum = items.reduce((preVal, item) => Number(preVal) + Number(item.num), 0)
+  const showPresalePayable =
+    presale?.hasCurrentPayable &&
+    presale?.currentPayable != null &&
+    info.orderStatus === 'NOTPAY'
+  const payableLabel =
+    presale?.payNode === 'tail' ? $t('c10653e1.a00104') : $t('c10653e1.a00118')
+  const displayAmount = showPresalePayable ? presale.currentPayable : totalFee
+  const amountLabel = showPresalePayable ? payableLabel : $t('351d8689.94a7de')
+  const presaleTagText = presale?.isPresaleOrder
+    ? $t(getPresaleTagI18nKey(presale.presaleMode))
+    : ''
 
   return (
     <View className='comp-tradeitem'>
@@ -96,13 +111,14 @@ function CompTradeItem(props) {
             {purchaseTag ? <Text className='purchase-tag'>{purchaseTag}</Text> : null}
           </View>
         </View>
-        <View className='trade-state'>{orderStatusMsg}</View>
+        <View className='trade-state'>{displayStatus}</View>
       </View>
       <View className='trade-item-bd' onClick={onViewTradeDetail}>
         {items.map((good, goodlIns) => (
           <SpTradeItem
             key={goodlIns}
             pointMode={isPrepaidPurchaseOrder}
+            presaleTag={presaleTagText}
             info={{
               ...good,
               orderClass
@@ -131,8 +147,8 @@ function CompTradeItem(props) {
           {orderClass != 'pointsmall' && (
             <View style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
               <Text className='num'>{ti('351d8689.17d01f', [totalNum])}</Text>
-              <Text className='label'>{$t('351d8689.94a7de')}</Text>
-              <SpPrice value={totalFee} size={38} pointMode={isPrepaidPurchaseOrder} />
+              <Text className='label'>{amountLabel}</Text>
+              <SpPrice value={displayAmount} size={38} pointMode={isPrepaidPurchaseOrder} />
             </View>
           )}
         </View>

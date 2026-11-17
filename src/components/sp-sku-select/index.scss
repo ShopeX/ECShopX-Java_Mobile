@@ -3,6 +3,24 @@
  * See LICENSE file for license details.
  */
 .sp-sku-select {
+  /* 底部按钮与商详底栏一致：高 100rpx、圆角 60rpx、字号 32rpx */
+  .sp-float-layout-ft {
+    padding: 24px 24px calc(env(safe-area-inset-bottom) + 24px);
+    box-sizing: border-box;
+
+    .at-button {
+      height: 100px;
+      line-height: 98px;
+      border-radius: 60px;
+      font-size: 32px;
+      border-width: 0;
+
+      &::after {
+        border: none;
+      }
+    }
+  }
+
   .sku-info {
     display: flex;
     align-items: flex-start;
@@ -149,12 +167,15 @@
       }
     }
     &.active {
-      background: #fff;
+      background: var(--color-primary);
       /* prettier-ignore */
       border: 1PX solid var(--color-primary);
-      color: var(--color-primary);
+      color: #fff;
     }
     &.disabled {
+      background: #f5f5f5;
+      /* prettier-ignore */
+      border: 1PX solid #f5f5f5;
       color: #cdcdcd;
     }
   }
