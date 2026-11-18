@@ -464,6 +464,22 @@ function TradeDetail(props) {
     }
   }
 
+  /**
+   * 预售订单「待发货」预计发货时间：presaleDetail.shipping.estimated_ship_at
+   * 未付款、已发货（含部分发货）、自提/同城配订单不展示
+   */
+  const getEstimatedShipText = () => {
+    if (!info?.presale?.isPresaleOrder) return ''
+    const estimatedShipAt = Number(info?.presale?.estimatedShipAt) || 0
+    if (estimatedShipAt <= 0) return ''
+    if (info.orderStatus !== 'PAYED') return ''
+    if (info.deliveryStatus === 'DONE' || info.deliveryStatus === 'PARTAIL') return ''
+    if (info.cancelStatus === 'WAIT_PROCESS') return ''
+    if (info.receiptType === 'ziti' || info.receiptType === 'dada') return ''
+    const date = new Date(estimatedShipAt)
+    return ti('c10653e1.a0010f', [ti('10293ac1.b5ed77', [date.getMonth() + 1, date.getDate()])])
+  }
+
   const handleCallPhone = (phone) => {
     if (phone) {
       Taro.makePhoneCall({
@@ -738,6 +754,8 @@ function TradeDetail(props) {
     )
   }
 
+  const estimatedShipText = getEstimatedShipText()
+
   return (
     <SpPage
       className='page-trade-detail'
@@ -758,6 +776,11 @@ function TradeDetail(props) {
                   <SpImage src={getTradeStatusIcon()} width={50} height={50} />
                   <Text className='status-desc'>{getTradeStatusDesc()}</Text>
                 </View>
+                {estimatedShipText && (
+                  <View className='trade-status-ship'>
+                    <Text className='trade-status-ship-text'>{estimatedShipText}</Text>
+                  </View>
+                )}
                 {supplement && (
                   <View className='trade-status-desc-name' onClick={onSupplement}>
                     <Text className='iconfont icon-bianji1'></Text>

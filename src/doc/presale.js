@@ -51,6 +51,10 @@ const ORDER_PRESALE = {
   tailPayState: 'tail_pay_state',
   /** 支付节点（presaleDetail.nodes 归一化结果，定金/尾款金额以此为准） */
   nodes: ({ presale_nodes }) => (Array.isArray(presale_nodes) ? presale_nodes : []),
+  /** 预计发货时间（毫秒）与状态：presaleDetail.shipping */
+  estimatedShipAt: 'presale_estimated_ship_at',
+  estimatedShipStatus: 'presale_estimated_ship_status',
+  shipRule: 'presale_ship_rule',
   depositNode: ({ presale_nodes }) => findPresaleNode(presale_nodes, 'deposit'),
   tailNode: ({ presale_nodes }) => findPresaleNode(presale_nodes, 'tail'),
   currentNode: ({ presale_nodes, presale_pay_node }) =>
@@ -418,6 +422,35 @@ function formatPresaleTailWindowText(tailWindow) {
 }
 
 /**
+ * 预售发货信息：presaleDetail.shipping → 预计发货时间
+ * 接口给秒级时间戳（estimated_ship_at，备选 ship_date），统一转毫秒供页面格式化
+ */
+export function resolvePresaleShipping(detail = {}) {
+  const shipping = detail?.shipping && typeof detail.shipping === 'object' ? detail.shipping : {}
+  const candidates = [
+    shipping.estimated_ship_at,
+    shipping.ship_date,
+    detail?.estimated_ship_at,
+    detail?.ship_date
+  ]
+  let estimatedShipAt = 0
+  for (const raw of candidates) {
+    const seconds = Number(raw)
+    if (Number.isFinite(seconds) && seconds > 0) {
+      estimatedShipAt = seconds * 1000
+      break
+    }
+  }
+  return {
+    estimatedShipAt,
+    estimatedShipStatus: String(
+      shipping.estimated_ship_status ?? detail?.estimated_ship_status ?? ''
+    ).trim(),
+    shipRule: String(shipping.ship_rule ?? detail?.ship_rule ?? '').trim()
+  }
+}
+
+/**
  * 订单详情：presaleDetail 与 orderInfo 同级时，合并为 TRADE_ITEM pickBy 可消费的扁平字段
  */
 export function mergePresaleDetailForOrder(orderInfo = {}, presaleDetail) {
@@ -475,6 +508,8 @@ export function mergePresaleDetailForOrder(orderInfo = {}, presaleDetail) {
   // 尾款支付时间窗：后端只给秒级时间戳，这里转毫秒并算出当前所处阶段
   const tailWindow = resolvePresaleTailWindow(detail)
   const tailPayState = resolvePresaleTailPayState(tailWindow)
+  // 预计发货时间：待发货页展示「预计 X月X日 发货」
+  const shipping = resolvePresaleShipping(detail)
 
   return {
     ...base,
@@ -502,6 +537,9 @@ export function mergePresaleDetailForOrder(orderInfo = {}, presaleDetail) {
     presale_tail_point_fee: tailPointFee,
     presale_tail_stored_fee: tailStoredFee,
     presale_payable_fee: currentPayable,
+    presale_estimated_ship_at: shipping.estimatedShipAt,
+    presale_estimated_ship_status: shipping.estimatedShipStatus,
+    presale_ship_rule: shipping.shipRule,
     invoice_able: invoiceAble
   }
 }

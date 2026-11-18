@@ -157,6 +157,21 @@
       line-height: 44px;
     }
 
+    /* 预售待发货：状态第二行「预计 X月X日 发货」 */
+    .trade-status-ship {
+      width: 100%;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      &-text {
+        font-size: 24px;
+        color: #999999;
+        line-height: 32px;
+      }
+    }
+
     .deliver-opreator {
       display: flex;
       margin-left: 8px;
