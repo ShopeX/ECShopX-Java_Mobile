@@ -41,6 +41,45 @@
       }
     }
   }
+  /* 积分商品：积分 + 现金补差，金额不能嵌在 Text 里，否则小程序不渲染 */
+  .point-price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    max-width: 240px;
+    margin-left: 16px;
+    color: #222;
+
+    &__point {
+      display: flex;
+      align-items: baseline;
+    }
+
+    &__label,
+    &__value {
+      font-size: 28px;
+      line-height: 40px;
+      color: #222;
+    }
+
+    &__label {
+      margin-right: 6px;
+    }
+
+    &__cash {
+      display: flex;
+      align-items: baseline;
+
+      .sp-price {
+        height: auto;
+      }
+    }
+
+    &__plus {
+      margin: 0 4px;
+    }
+  }
   .goods-info-bd {
     display: flex;
     justify-content: space-between;
