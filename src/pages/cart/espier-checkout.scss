@@ -48,9 +48,9 @@
     }
 
     &__text {
-      font-size: 22px;
+      font-size: 26px;
       color: #666666;
-      line-height: 30px;
+      line-height: 36px;
     }
   }
 
@@ -71,11 +71,25 @@
   }
 
   /* ---------- 卡片 ---------- */
+  /* 多行卡片（优惠券/积分、支付方式、订单信息、单行卡）：左右留白，上下由行内边距控制，避免上下留白叠加 */
   .checkout-card,
-  .cart-checkout__group,
   .cart-checkout__section,
   .cart-checkout__invoice,
   .cart-checkout__pack {
+    margin: 0 0 20px;
+    padding: 0 32px;
+    background: #fff;
+    border-radius: 24px;
+    box-sizing: border-box;
+  }
+
+  /* 为你推荐：组件自身没有外边距，需手动补上与下方卡片的间距 */
+  .recommend-block {
+    margin: 0 0 20px;
+  }
+
+  /* 商品卡内部是商品列表 + 留言输入，仍保留整卡内边距 */
+  .cart-checkout__group {
     margin: 0 0 20px;
     padding: 32px;
     background: #fff;
@@ -88,6 +102,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+    padding: 30px 0 0;
+    margin-bottom: 0;
+  }
+
+  .cart-checkout__group .checkout-card__hd {
+    padding: 0;
     margin-bottom: 20px;
   }
 
@@ -143,9 +163,9 @@
 
     &__label {
       flex-shrink: 0;
-      font-size: 24px;
+      font-size: 26px;
       color: #999999;
-      line-height: 32px;
+      line-height: 36px;
       white-space: nowrap;
     }
 
@@ -375,7 +395,7 @@
           border-radius: 8px;
           background: #f3f4f6;
           color: #6b7280;
-          font-size: 22px;
+          font-size: 24px;
           line-height: 28px;
         }
 
@@ -448,8 +468,8 @@
   .cart-checkout__invoice,
   .cart-checkout__pack {
     .sp-cell {
-      min-height: 96px;
-      padding: 0;
+      min-height: 0;
+      padding: 30px 0;
       box-sizing: border-box;
 
       &::before {
@@ -493,6 +513,12 @@
     }
   }
 
+  /* 发票 / 包装：卡片本身就是一行 SpCell，自己撑出上下内边距 */
+  .cart-checkout__invoice,
+  .cart-checkout__pack {
+    padding: 30px 32px;
+  }
+
   // .cart-checkout__pay {
   //   .pay__hint {
   //     padding: 0 $edge-size;
@@ -523,44 +549,14 @@
   }
 
   /* ---------- 支付方式 ---------- */
+  /* 「选择支付方式」卡片：标题 + 支付方式列表（组件 sp-pay-method-list），行内边距已含卡片底部留白 */
   .checkout-card--pay {
-    .checkout-pay-row.sp-cell {
-      min-height: 96px;
-      padding: 0;
-      box-sizing: border-box;
-
-      &::before {
-        display: none;
-      }
-
-      .sp-cell__title {
-        font-size: 30px;
-        color: #1a1d20;
-        line-height: 40px;
-      }
-
-      .sp-cell__bd {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        padding: 0 8px 0 16px;
-        color: #999999;
-        font-size: 26px;
-        line-height: 36px;
-      }
-
-      .sp-cell__link {
-        width: auto;
-
-        .iconfont {
-          font-size: 28px;
-          color: #c0c4cc;
-        }
-      }
+    .checkout-card__hd {
+      padding: 30px 0 0;
     }
 
     .checkout-pay-tip {
-      margin-top: 16px;
+      padding-bottom: 30px;
       font-size: 24px;
       color: #7a808a;
       line-height: 36px;
@@ -572,6 +568,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    padding: 24px 0 30px;
   }
 
   .checkout-order-row {
@@ -582,22 +579,22 @@
     &__label {
       flex: 1;
       min-width: 0;
-      font-size: 24px;
+      font-size: 26px;
       color: #999999;
-      line-height: 32px;
+      line-height: 36px;
     }
 
     &__value {
       flex-shrink: 0;
-      font-size: 24px;
+      font-size: 26px;
       color: #0a0a0a;
-      line-height: 32px;
+      line-height: 36px;
     }
 
     .sp-price__symbol,
     .sp-price__int,
     .sp-price__decimal {
-      font-size: 24px;
+      font-size: 26px;
       color: #0a0a0a;
     }
 

@@ -10,7 +10,7 @@ import {
   SpPage,
   SpPrice,
   SpCell,
-  SpCashier,
+  SpPayMethodList,
   SpGoodsCell,
   SpDeliver,
   SpRecommend,
@@ -48,11 +48,12 @@ import {
   useLogin,
   usePayment,
   useLocation,
+  usePaymentList,
   collectMainItemIds,
   normalizeRecommendItems,
   resolveRecommendDistributorId
 } from '@/hooks'
-import { PAYMENT_TYPE, SG_GUIDE_PARAMS } from '@/consts'
+import { SG_GUIDE_PARAMS } from '@/consts'
 import _cloneDeep from 'lodash/cloneDeep'
 import api from '@/api'
 import doc from '@/doc'
@@ -158,8 +159,6 @@ function CartCheckout(props) {
     community,
     isNeedPackage,
     isPackageOpend,
-    isPaymentOpend,
-    openCashier,
     buildingNumber,
     houseNumber, // 房号
     routerParams, // 路由参数
@@ -192,6 +191,21 @@ function CartCheckout(props) {
     launchScene = routerParams.launchScene
   } = $instance?.router?.params || {}
   const isLaunchScene = launchScene == 1 ? true : false
+
+  // 支付方式列表：砍价等不展示支付卡片的下单场景也需要回填默认支付渠道
+  const handlePayMethodChange = (item) => {
+    if (!item) return
+    setState((draft) => {
+      draft.payType = item.paymentCode
+      draft.payChannel = item.paymentChannel
+      draft.paymentName = item.paymentName
+    })
+  }
+  const { payList } = usePaymentList({
+    shopId: shop_id,
+    value: payChannel,
+    onChange: handlePayMethodChange
+  })
 
   useEffect(() => {
     Taro.setNavigationBarTitle({ title: $t('edc703ce.337fd5') })
@@ -723,13 +737,6 @@ function CartCheckout(props) {
       url
     })
     // dispatch(changeCoupon(couponInfo))
-  }
-
-  const handlePaymentShow = () => {
-    setState((draft) => {
-      // draft.isPaymentOpend = true
-      draft.openCashier = true
-    })
   }
 
   // 商家留言
@@ -1451,14 +1458,6 @@ function CartCheckout(props) {
     })
   }
 
-  const getPayChannelLabel = () => {
-    if (payChannel == 'offline_pay') {
-      return paymentName
-    } else {
-      return payChannel ? PAYMENT_TYPE()[payChannel] : $t('edc703ce.708c9d')
-    }
-  }
-
   const orderSubmitDisabled = () => {
     if (receiptType == 'ziti') {
       return !zitiAddress
@@ -1795,22 +1794,9 @@ function CartCheckout(props) {
         {!bargain_id && (
           <View className='checkout-card checkout-card--pay'>
             <View className='checkout-card__hd'>
-              <Text className='checkout-card__title'>{$t('250b375e.0c9d2b')}</Text>
+              <Text className='checkout-card__title'>{$t('71426282.768294')}</Text>
             </View>
-            <SpCell
-              isLink
-              className='checkout-pay-row'
-              title={getPayChannelLabel()}
-              onClick={handlePaymentShow}
-              value={
-                totalInfo.deduction ? (
-                  <Text>
-                    {totalInfo.remainpt}
-                    {ti('edc703ce.dfb3e1', [pointName])}
-                  </Text>
-                ) : null
-              }
-            />
+            <SpPayMethodList list={payList} value={payChannel} onChange={handlePayMethodChange} />
             {totalInfo.deduction && (
               <View className='checkout-pay-tip'>
                 {ti('9c730348.c72db2', [totalInfo.point, pointName])}
@@ -1929,29 +1915,6 @@ function CartCheckout(props) {
         onChange={(value) => {
           setState((draft) => {
             draft.isNeedPackage = value
-          })
-        }}
-      />
-
-      <SpCashier
-        isOpened={openCashier}
-        // paymentAmount={totalInfo.freight_fee}
-        value={payChannel}
-        userPoint={pointInfo?.user_point}
-        pointPayFirst={pointPayFirst}
-        onClose={() => {
-          setState((draft) => {
-            draft.openCashier = false
-          })
-        }}
-        onChange={(value) => {
-          setState((draft) => {
-            console.log(`SpCashier:`, value)
-            if (value) {
-              draft.payType = value.paymentCode
-              draft.payChannel = value.paymentChannel
-              draft.paymentName = value.paymentName
-            }
           })
         }}
       />

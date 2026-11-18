@@ -104,9 +104,9 @@
     flex-direction: column;
     margin: 0 -24px 20px;
     /* 状态区不铺白底，直接落在页面灰底上（Figma 57:2519 全款预售态）
-       上留白 48；底部间距交给「文案下内边距」与卡片下外边距，
+       上留白交给「状态栏上内边距」；底部间距交给「文案下内边距」与卡片下外边距，
        保证「流程卡 → 地址卡」与卡片之间统一 20rpx */
-    padding: 48px 0 0;
+    padding: 32px 0 0;
 
     /* 顶部状态栏 */
     .trade-status-desc {
@@ -115,12 +115,13 @@
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
-      padding: 0 24px 24px;
+      padding: 16px 24px 32px;
       background: transparent;
       &-box {
         display: flex;
         align-items: center;
         justify-content: center;
+        gap: 12px;
       }
       &-name {
         font-size: 26px;
@@ -180,7 +181,7 @@
     .order-cancel-time {
       order: 3;
       margin-top: 0;
-      padding: 0 24px 24px;
+      padding: 0 24px 32px;
       font-size: 24px;
       color: #999999;
       line-height: 32px;

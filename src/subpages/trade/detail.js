@@ -58,6 +58,7 @@ const initialState = {
   skuPanelOpen: false,
   skuInfo: null
 }
+
 function TradeDetail(props) {
   useTranslation()
   const { setNavigationBarTitle } = useNavigation()
@@ -607,19 +608,135 @@ function TradeDetail(props) {
   const presalePayNode = info?.presale?.payNode || ''
   // 全款预售没有分批支付流程，不展示顶部步骤卡
   const isFullPresaleOrder = isPresaleOrder && info?.presale?.presaleMode === 'full'
+  // 支付节点：定金/尾款金额统一以 presaleDetail.nodes 为准
+  const presaleNodes = info?.presale?.nodes || []
+  const presaleDepositNode =
+    info?.presale?.depositNode || presaleNodes.find((n) => n.key === 'deposit') || null
+  const presaleTailNode =
+    info?.presale?.tailNode || presaleNodes.find((n) => n.key === 'tail') || null
+  const presaleCurrentNode =
+    info?.presale?.currentNode ||
+    presaleNodes.find((n) => n.key === (presalePayNode || 'deposit')) ||
+    null
   // 待付尾款：头部展示支付时间区间，价格区展示「定金（已付）/尾款」
   const isTailPayStage =
     isPresaleOrder && presalePayNode === 'tail' && info?.orderStatus === 'NOTPAY'
-  const presaleDepositCents = Number(info?.presale?.depositPayableCents) || 0
-  const presaleTailCents =
-    Number(info?.presale?.currentPayableCents ?? info?.presale?.tailPayableCents) || 0
-  const presaleFlowSteps = (info?.flowSteps || []).map((step) => ({
-    ...step,
-    desc:
-      step?.key === 'deposit' && isPresaleOrder && presalePayNode === 'tail' && presaleDepositCents > 0
-        ? ti('34d31722.0e1294', [(presaleDepositCents / 100).toFixed(2)])
-        : ''
-  }))
+  // 定金（已付）：节点总额含积分/储值抵扣，与「合计」口径一致
+  const presaleDepositCents =
+    Number(info?.presale?.depositAmountCents ?? presaleDepositNode?.amount) || 0
+  const presaleTailCents = Number(info?.presale?.tailAmountCents ?? presaleTailNode?.amount) || 0
+  const presaleFlowSteps = (info?.flowSteps || []).map((step) => {
+    const isDepositStep = step?.key === 'deposit'
+    const isTailStep = step?.key === 'tail' || step?.key === 'balance'
+    const node = isDepositStep ? presaleDepositNode : isTailStep ? presaleTailNode : null
+    // 已付金额取节点总额（含积分/储值抵扣），与「合计」口径一致
+    const paidCents = isDepositStep ? presaleDepositCents : isTailStep ? presaleTailCents : 0
+    const paid =
+      Boolean(node?.paid) ||
+      step?.payStatus === 'PAYED' ||
+      (isDepositStep &&
+        (step?.status === 'done' || info?.presale?.depositPaid === true || presalePayNode === 'tail'))
+    return {
+      ...step,
+      desc:
+        paid && paidCents > 0
+          ? ti('34d31722.0e1294', [(paidCents / 100).toFixed(2)])
+          : step?.desc || ''
+    }
+  })
+
+  const renderPresalePriceCell = (title, cents) => (
+    <SpCell title={title} value={<SpPrice unit='cent' value={Number(cents) || 0} size={28} />} />
+  )
+
+  /**
+   * 定金预售订单：合计下方固定展示定金 + 尾款两个金额（现金实付，相加等于合计），
+   * 已支付的节点带「（已付）」。待付定金/待付尾款阶段上方已有节点明细，不重复展示。
+   */
+  const renderPresalePaidPriceRows = () => {
+    if (!isPresaleOrder || isFullPresaleOrder) return null
+    if (info?.orderStatus === 'NOTPAY') return null
+    const depositCash = Number(info?.presale?.depositPayableCents) || 0
+    const tailCash = Number(info?.presale?.tailPayableCents) || 0
+    if (depositCash <= 0 && tailCash <= 0) return null
+    const rows = []
+    if (depositCash > 0) {
+      rows.push(
+        renderPresalePriceCell(
+          info?.presale?.depositPaid === true ? $t('34d31722.a26182') : $t('c10653e1.a0011d'),
+          depositCash
+        )
+      )
+    }
+    if (tailCash > 0) {
+      rows.push(
+        renderPresalePriceCell(
+          info?.presale?.tailPaid === true ? $t('c10653e1.a00122') : $t('34d31722.ef2eb5'),
+          tailCash
+        )
+      )
+    }
+    return <View className='trade-price-presale'>{rows}</View>
+  }
+
+  /** 预售价格区：定金/尾款如实按节点展示总额、积分/储值抵扣、现金实付 */
+  const renderPresalePriceRows = () => {
+    if (!isPresaleOrder || isFullPresaleOrder || info?.orderStatus !== 'NOTPAY') return null
+    const node = isTailPayStage ? presaleTailNode : presaleCurrentNode || presaleDepositNode
+    if (!node) {
+      // 节点缺失时回退原平铺字段
+      if (isTailPayStage) {
+        return (
+          <View className='trade-price-presale'>
+            {presaleDepositCents > 0
+              ? renderPresalePriceCell($t('34d31722.a26182'), presaleDepositCents)
+              : null}
+            {presaleTailCents > 0
+              ? renderPresalePriceCell($t('34d31722.ef2eb5'), presaleTailCents)
+              : null}
+          </View>
+        )
+      }
+      const flatCurrent = Number(info?.presale?.currentPayableCents) || 0
+      return flatCurrent > 0 ? renderPresalePriceCell($t('c10653e1.a00118'), flatCurrent) : null
+    }
+
+    const pointFee = Number(node.pointFee) || 0
+    const storedFee = Number(node.storedFee) || 0
+    const amount = Number(node.amount) || 0
+    const cashPayable = Number(node.cashPayable) || 0
+    const hasDeduction = pointFee > 0 || storedFee > 0
+
+    if (isTailPayStage) {
+      return (
+        <View className='trade-price-presale'>
+          {presaleDepositCents > 0
+            ? renderPresalePriceCell($t('34d31722.a26182'), presaleDepositCents)
+            : null}
+          {hasDeduction && presaleTailCents > 0
+            ? renderPresalePriceCell($t('34d31722.ef2eb5'), presaleTailCents)
+            : null}
+          {pointFee > 0 ? renderPresalePriceCell($t('34d31722.d443a9'), pointFee) : null}
+          {storedFee > 0 ? renderPresalePriceCell($t('c10653e1.a0011f'), storedFee) : null}
+          {cashPayable > 0
+            ? renderPresalePriceCell(
+                hasDeduction ? $t('c10653e1.a0011e') : $t('34d31722.ef2eb5'),
+                cashPayable
+              )
+            : null}
+        </View>
+      )
+    }
+
+    return (
+      <View className='trade-price-presale'>
+        {hasDeduction && amount > 0 ? renderPresalePriceCell($t('c10653e1.a0011d'), amount) : null}
+        {pointFee > 0 ? renderPresalePriceCell($t('34d31722.d443a9'), pointFee) : null}
+        {storedFee > 0 ? renderPresalePriceCell($t('c10653e1.a0011f'), storedFee) : null}
+        {cashPayable > 0 ? renderPresalePriceCell($t('c10653e1.a00118'), cashPayable) : null}
+      </View>
+    )
+  }
 
   return (
     <SpPage
@@ -974,14 +1091,7 @@ function TradeDetail(props) {
                     })()}
                   />
                 )}
-                {info?.presale?.hasCurrentPayable &&
-                  info?.orderStatus === 'NOTPAY' &&
-                  info?.presale?.payNode !== 'tail' && (
-                    <SpCell
-                      title={$t('c10653e1.a00118')}
-                      value={renderPurchasePrice(info.presale.currentPayable)}
-                    />
-                  )}
+                {renderPresalePriceRows()}
                 <SpCell
                   className='trade-price-total'
                   title={isPresaleOrder ? $t('7187dbd0.450efd') : $t('34d31722.c8b8ba')}
@@ -997,22 +1107,7 @@ function TradeDetail(props) {
                     }
                   })()}
                 />
-                {isTailPayStage ? (
-                  <View className='trade-price-presale'>
-                    {presaleDepositCents > 0 ? (
-                      <SpCell
-                        title={$t('34d31722.a26182')}
-                        value={<SpPrice unit='cent' value={presaleDepositCents} size={28} />}
-                      />
-                    ) : null}
-                    {presaleTailCents > 0 ? (
-                      <SpCell
-                        title={$t('34d31722.ef2eb5')}
-                        value={<SpPrice unit='cent' value={presaleTailCents} size={28} />}
-                      />
-                    ) : null}
-                  </View>
-                ) : null}
+                {renderPresalePaidPriceRows()}
               </View>
             )}
           </View>

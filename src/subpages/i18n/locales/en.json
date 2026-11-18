@@ -117,6 +117,8 @@
   "71426282.326020": "Amount due ",
   "71426282.5e8a31": "Please select a delivery address",
   "71426282.9d2f04": "This address is out of delivery range. Please update it.",
+  "71426282.768294": "Select payment method",
+  "1dbb17ae.88728d": "Available balance ${0}",
   "78eb15d3.200dbd": "Add custom topic",
   "78eb15d3.81a65b": "Add topic",
   "78eb15d3.bd0271": "Loading...",
@@ -4294,5 +4296,10 @@
   "c10653e1.a00118": "Deposit due",
   "c10653e1.a00119": "I agree to the presale rules and refund policy",
   "c10653e1.a0011b": "Subscribe to presale alerts",
-  "c10653e1.a0011c": "Presale alerts subscribed"
+  "c10653e1.a0011c": "Presale alerts subscribed",  "c10653e1.a0011d": "Deposit",
+  "c10653e1.a0011e": "Balance due",
+  "c10653e1.a0011f": "Stored value deduction",
+  "c10653e1.a00120": "Final payment not started",
+  "c10653e1.a00121": "Final payment ended",
+  "c10653e1.a00122": "Balance (paid)"
 }

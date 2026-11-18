@@ -37,6 +37,19 @@ export default (props) => {
         })
       }
     },
+    // 尾款时间窗未到 / 已过：不提供支付入口，仅占位提示
+    TAIL_PAY_NOT_STARTED: {
+      title: $t('c10653e1.a00120'),
+      key: 'tail_pay_blocked',
+      btnStatus: 'normal',
+      action: () => {}
+    },
+    TAIL_PAY_ENDED: {
+      title: $t('c10653e1.a00121'),
+      key: 'tail_pay_blocked',
+      btnStatus: 'normal',
+      action: () => {}
+    },
     DETAIL: {
       title: $t('60f21b16.8054f7'),
       key: 'detail',
@@ -195,11 +208,20 @@ export default (props) => {
       if (prescriptionStatus == 2 || prescriptionStatus == 0) {
         // 0: 商品不是处方药
         // 2: 商品是处方药，并且已经开方
-        const payBtn = { ...tradeActionBtns.PAY }
-        if (presale?.canPayTail || presale?.payNode === 'tail') {
-          payBtn.title = $t('c10653e1.a00116')
+        const isTailPay = Boolean(presale?.canPayTail || presale?.payNode === 'tail')
+        // 尾款只在 tail_window 时间窗内可支付；未开始/已结束不展示支付按钮
+        const tailPayState = isTailPay ? presale?.tailPayState : ''
+        if (tailPayState === 'before') {
+          btns.push(tradeActionBtns.TAIL_PAY_NOT_STARTED)
+        } else if (tailPayState === 'after') {
+          btns.push(tradeActionBtns.TAIL_PAY_ENDED)
+        } else {
+          const payBtn = { ...tradeActionBtns.PAY }
+          if (isTailPay) {
+            payBtn.title = $t('c10653e1.a00116')
+          }
+          btns.push(payBtn)
         }
-        btns.push(payBtn)
       }
     } else if (orderStatus == 'PAYED') {
       if (canApplyCancel && deliveryStatus != 'PARTAIL') {
