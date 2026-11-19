@@ -641,9 +641,25 @@ function TradeDetail(props) {
   const presaleDepositCents =
     Number(info?.presale?.depositAmountCents ?? presaleDepositNode?.amount) || 0
   const presaleTailCents = Number(info?.presale?.tailAmountCents ?? presaleTailNode?.amount) || 0
+  // 「发货/自提」步骤没有后端节点，阶段统一按订单状态判断（待发货时不要因为
+  // presaleDetail.progress.current = delivery_or_ziti 而误判为已发货）
+  const presaleShipped = info?.orderStatus === 'WAIT_BUYER_CONFIRM' || info?.orderStatus === 'DONE'
+  const presaleShipStepDesc = (() => {
+    const isSelfPickup = info?.receiptType === 'ziti' || info?.zitiStatus === 'DONE'
+    if (presaleShipped) {
+      return isSelfPickup ? $t('c10653e1.a00123') : $t('403c9269.355409')
+    }
+    // 待发货：显示「待发货」/「待自提」；待付定金、待付尾款阶段留空
+    if (info?.orderStatus === 'PAYED') {
+      return isSelfPickup ? $t('d83fd06f.25d532') : $t('403c9269.d8476e')
+    }
+    return ''
+  })()
+  const presaleShipStepStatus = presaleShipped ? 'done' : 'pending'
   const presaleFlowSteps = (info?.flowSteps || []).map((step) => {
     const isDepositStep = step?.key === 'deposit'
     const isTailStep = step?.key === 'tail' || step?.key === 'balance'
+    const isShipStep = step?.key === 'ship' || step?.key === 'delivery'
     const node = isDepositStep ? presaleDepositNode : isTailStep ? presaleTailNode : null
     // 已付金额取节点总额（含积分/储值抵扣），与「合计」口径一致
     const paidCents = isDepositStep ? presaleDepositCents : isTailStep ? presaleTailCents : 0
@@ -654,10 +670,12 @@ function TradeDetail(props) {
         (step?.status === 'done' || info?.presale?.depositPaid === true || presalePayNode === 'tail'))
     return {
       ...step,
+      // 发货/自提步骤的完成态只看订单状态，不看进度节点
+      status: isShipStep ? presaleShipStepStatus : step?.status,
       desc:
         paid && paidCents > 0
           ? ti('34d31722.0e1294', [(paidCents / 100).toFixed(2)])
-          : step?.desc || ''
+          : (isShipStep && presaleShipStepDesc) || step?.desc || ''
     }
   })
 
