@@ -13,7 +13,7 @@ import { $t } from '@/i18n'
 import './index.scss'
 
 function SpGoodsPrice(props) {
-  const { info, isPurchase = false, pointMode = false } = props
+  const { info, isPurchase = false, pointMode = false, presaleLayout = false } = props
   const { priceSetting } = useSelector((state) => state.sys)
   const { cart_page, item_page, order_page } = priceSetting
   const {
@@ -33,6 +33,53 @@ function SpGoodsPrice(props) {
     info
   // activity_price 为 null 时映射成 0，不能当有效活动价
   const hasActivityPrice = !isNaN(activityPrice) && Number(activityPrice) > 0
+
+  // 会员价 / VIP / SVIP 行：普通与预售共用同一套展示条件
+  const memberPrices = []
+  if (isLogin) {
+    if (enMemberPrice && memberPrice < price) {
+      memberPrices.push({ key: 'member', label: $t('d59e9e9d.8fdd6f'), type: 'member', value: memberPrice })
+    }
+    if (enSvipPrice && vipPrice > 0 && vipPrice < memberPrice && (!svipPrice || vipPrice > svipPrice)) {
+      memberPrices.push({ key: 'vip', label: 'VIP', type: 'vip', value: vipPrice })
+    }
+    if (enSvipPrice && svipPrice > 0 && svipPrice < vipPrice && svipPrice < memberPrice) {
+      memberPrices.push({ key: 'svip', label: 'SVIP', type: 'svip', value: svipPrice })
+    }
+  }
+
+  if (presaleLayout && !hasActivityPrice && !isPoint) {
+    return (
+      <View className={classNames('sp-goods-price', 'sp-goods-price--presale')}>
+        <View className='goods-price goods-price--presale'>
+          <SpPrice
+            size={44}
+            weight={500}
+            color='#333333'
+            className='sale-price'
+            value={price}
+            pointMode={pointMode}
+          />
+          {marketPrice > 0 && enMarketPrice && (
+            <SpPrice
+              className='mkt-price'
+              lineThrough
+              size={28}
+              color='#99a1af'
+              value={marketPrice}
+              pointMode={pointMode}
+            />
+          )}
+        </View>
+        {memberPrices.map((item) => (
+          <View className='member-price-row' key={item.key}>
+            <SpVipLabel content={item.label} type={item.type} />
+            <SpPrice size={28} value={item.value} pointMode={pointMode} />
+          </View>
+        ))}
+      </View>
+    )
+  }
 
   return (
     <View className={classNames('sp-goods-price')}>

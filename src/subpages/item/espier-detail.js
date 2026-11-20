@@ -46,10 +46,12 @@ import {
   VERSION_STANDARD,
   buildSharePath,
   enrichGoodsDetailActivity,
-  getLimitedBuyDetailLines
+  getLimitedBuyDetailLines,
+  resolveProductPresaleView,
+  buildPresaleBannerText,
 } from '@/utils'
 import { saveBrowseItem } from '@/utils/browseHistory'
-import { fetchUserFavs } from '@/store/slices/user'
+import { fetchUserFavs, updateChooseAddress } from '@/store/slices/user'
 
 import doc from '@/doc'
 import entryLaunch from '@/utils/entryLaunch'
@@ -58,7 +60,7 @@ import S from '@/spx'
 import { Tracker } from '@/service'
 import { useNavigation, useLogin, useLocation, normalizeRecommendItems, resolveRecommendDistributorId } from '@/hooks'
 import withPageWrapper from '@/hocs/withPageWrapper'
-import { useTranslation, $t, ti } from '@/i18n'
+import { useTranslation, $t, ti, i18n } from '@/i18n'
 import { ACTIVITY_LIST } from '@/consts'
 import { SG_ROUTER_PARAMS, SG_GUIDE_PARAMS } from '@/consts/localstorage'
 import FloatSalesperson from '@/subpages/store/comps/float-salesperson'
@@ -72,18 +74,36 @@ import {
   WgtImgHotZone
 } from '@/pages/home/wgts'
 import CompActivityBar from './comps/comp-activitybar'
-import CompVipGuide from './comps/comp-vipguide'
-import CompCouponList from './comps/comp-couponlist'
 import CompStore from './comps/comp-store'
 import CompPackageList from './comps/comp-packagelist'
 import CompEvaluation from './comps/comp-evaluation'
 import CompBuytoolbar from './comps/comp-buytoolbar'
+import CompVipGuide from './comps/comp-vipguide'
+import CompCouponList from './comps/comp-couponlist'
+import CompPresalePanel from './comps/comp-presale-panel'
 import CompShare from './comps/comp-share'
 import CompPromation from './comps/comp-promation'
 import CompGroup from './comps/comp-group'
 import './espier-detail.scss'
 
 const MSpSkuSelect = React.memo(SpSkuSelect)
+
+/** 地址字段兼容 i18n key 串（历史数据可能存了 key） */
+function resolveAddressPart(value) {
+  if (value == null || value === '') return ''
+  const text = String(value).trim()
+  if (/^[0-9a-f]{8}\.[0-9a-f]{6}$/i.test(text)) return $t(text)
+  return text
+}
+
+/** 「配送地址」一行展示：区域 + 详细地址 */
+function formatDetailAddressLine(addr) {
+  if (!addr || typeof addr !== 'object') return ''
+  const { province, city, area, county, adrdetail } = addr
+  const region = resolveAddressPart(county || city || province || area || '')
+  const detail = resolveAddressPart(adrdetail)
+  return [region, detail].filter(Boolean).join(' ').trim()
+}
 
 const initialState = {
   id: null,
@@ -116,7 +136,8 @@ const initialState = {
   imgHeightList: [], // 用于存储banner高度
   navigateMantle: false,
   defaultImageHeight: 520, // 默认图片高度，避免空白
-  backTopScrollTop: 0
+  backTopScrollTop: 0,
+  rawDetail: null
 }
 
 function EspierDetail(props) {
@@ -125,7 +146,7 @@ function EspierDetail(props) {
   const pageRef = useRef()
   const scrollTopRef = useRef(0)
 
-  const { userInfo } = useSelector((state) => state.user)
+  const { userInfo, address } = useSelector((state) => state.user)
   const { colorPrimary } = useSelector((state) => state.sys)
   const dispatch = useDispatch()
 
@@ -159,7 +180,8 @@ function EspierDetail(props) {
     imgHeightList,
     navigateMantle,
     defaultImageHeight,
-    backTopScrollTop
+    backTopScrollTop,
+    rawDetail
   } = state
 
   // 路由里 dtid=undefined 会变成字符串 "undefined"，需视为无效
@@ -281,10 +303,11 @@ function EspierDetail(props) {
 
   const fetch = async () => {
     let data
+    let itemDetail = null
     if (type == 'pointitem') {
     } else {
       try {
-        const itemDetail = await api.item.detail(id, {
+        itemDetail = await api.item.detail(id, {
           showError: false,
           distributor_id: resolveDistributorId()
         })
@@ -309,10 +332,12 @@ function EspierDetail(props) {
       }
     }
 
-    // 是否订阅
+    // 是否订阅到货通知
     const { user_id: subscribe = false } = await api.user.isSubscribeGoods(id, {
       distributor_id: resolveDistributorId()
     })
+    // 是否已订阅预售预购通知（接口未就绪时返回 false，保留本地已订阅态）
+    const presaleSubscribe = await fetchPresaleSubscribe(itemDetail)
 
     // setNavigationBarTitle(data.itemName)
 
@@ -330,8 +355,10 @@ function EspierDetail(props) {
     setState((draft) => {
       draft.info = {
         ...data,
-        subscribe
+        subscribe,
+        presaleSubscribe
       }
+      draft.rawDetail = itemDetail
       draft.play = data.video ? true : false // 辉绮需求
       draft.promotionActivity = data.promotionActivity
       // 初始化图片高度数组，使用默认高度
@@ -341,16 +368,7 @@ function EspierDetail(props) {
     // 进入详情页算一次浏览，写入本地浏览记录（最多 10 条）
     saveBrowseItem({ ...data, distributorId: data.distributorId ?? dtid })
 
-    // 异步计算图片真实高度，不阻塞页面渲染
-    getMultipleImageInfo(data.imgs)
-      .then((heights) => {
-        setState((draft) => {
-          draft.imgHeightList = heights
-        })
-      })
-      .catch((error) => {
-        console.log('计算图片高度失败，使用默认高度:', error)
-      })
+    // 图片高度统一用 defaultImageHeight（按图算高会导致进页时 Swiper 抖动）
 
     if (isAPP() && userInfo) {
       try {
@@ -372,31 +390,20 @@ function EspierDetail(props) {
 
     getRecommendList(data)
   }
-  const getMultipleImageInfo = async (imageUrls = []) => {
-    let windowWidth = defaultImageHeight
+  /** 预售「订阅预购通知」是否已订阅（仅预售商品 + 已登录才查） */
+  const fetchPresaleSubscribe = async (detail) => {
+    if (!S.getAuthToken() || !detail) return false
+    if (!resolveProductPresaleView(detail).isPresale) return false
     try {
-      const sys = Taro.getSystemInfoSync()
-      if (sys && sys.windowWidth) windowWidth = sys.windowWidth
+      const res = await api.user.isSubscribePresale(id, {
+        distributor_id: resolveDistributorId(),
+        showError: false
+      })
+      return Boolean(res?.is_subscribe)
     } catch (e) {
-      console.log('获取系统信息失败，使用默认宽度:', e)
+      log.debug('isSubscribePresale failed', e)
+      return false
     }
-
-    const promises = imageUrls.map(async (url) => {
-      try {
-        const imageInfo = await Taro.getImageInfo({ src: url })
-        const imgWidth = Number(imageInfo?.width) || 0
-        const imgHeight = Number(imageInfo?.height) || 0
-        if (imgWidth > 0 && imgHeight > 0) {
-          return Math.round((windowWidth * imgHeight) / imgWidth)
-        }
-        return Math.round(windowWidth)
-      } catch (error) {
-        console.log('获取图片信息失败:', url, error)
-        return Math.round(windowWidth)
-      }
-    })
-
-    return Promise.all(promises)
   }
 
   const getRecommendList = async (goodsInfo) => {
@@ -586,6 +593,45 @@ function EspierDetail(props) {
     [info?.activityType, info?.activityInfo]
   )
 
+  const presaleView = useMemo(() => {
+    if (!rawDetail) {
+      return info?.presale?.presaleView || resolveProductPresaleView(null)
+    }
+    return resolveProductPresaleView(rawDetail)
+  }, [rawDetail, info])
+
+  const showPresaleUi =
+    presaleView?.isPresale && info && !ACTIVITY_LIST()[info.activityType]
+
+  // 商详「配送地址」：默认取用户默认收货地址，点击可切换
+  const deliveryAddressLine = formatDetailAddressLine(address)
+
+  const handleChooseDeliveryAddress = () => {
+    Taro.navigateTo({
+      url: '/marketing/pages/member/address?isPicker=choose'
+    })
+  }
+
+  useEffect(() => {
+    if (!info || !S.getAuthToken()) return undefined
+    let mounted = true
+    const loadDefaultAddress = async () => {
+      try {
+        const { list } = await api.member.addressList()
+        const defaultAddress = list?.find((item) => item.is_def > 0) || list?.[0]
+        if (mounted && defaultAddress) {
+          dispatch(updateChooseAddress(defaultAddress))
+        }
+      } catch (e) {
+        log.debug('load default address failed', e)
+      }
+    }
+    loadDefaultAddress()
+    return () => {
+      mounted = false
+    }
+  }, [Boolean(info)])
+
   return (
     <SpPage
       className='page-item-espierdetail'
@@ -598,6 +644,8 @@ function EspierDetail(props) {
       title={navigateMantle ? info?.itemName : ' '}
       ref={pageRef}
       loading={!info}
+      // 商详底栏 160rpx，不传会按默认 124 裁掉按钮
+      footerHeight={160}
       onClickBackToTop={() => {
         setState((draft) => {
           draft.backTopScrollTop = state.backTopScrollTop == 0 ? -1 : 0
@@ -626,8 +674,16 @@ function EspierDetail(props) {
         info && (
           <CompBuytoolbar
             info={info}
+            presaleView={presaleView}
             onChange={onChangeToolBar}
-            onSubscribe={() => {
+            onSubscribe={(key) => {
+              // 预售订阅：接口未就绪时只翻转本地态，避免重新拉详情把「已订阅」冲掉
+              if (key === 'presale_subscribe') {
+                setState((draft) => {
+                  if (draft.info) draft.info.presaleSubscribe = true
+                })
+                return
+              }
               fetch()
             }}
           />
@@ -694,6 +750,14 @@ function EspierDetail(props) {
               )}
             </View>
 
+            {showPresaleUi ? (
+              <View className='goods-presale-banner'>
+                <Text className='goods-presale-banner__text'>
+                  {buildPresaleBannerText(presaleView, $t, ti, i18n.language)}
+                </Text>
+              </View>
+            ) : null}
+
             {/* 拼团、秒杀、限时特惠显示活动价 */}
             {ACTIVITY_LIST()[info.activityType] && (
               <CompActivityBar
@@ -714,7 +778,25 @@ function EspierDetail(props) {
               <View className='goods-info-title'>
                 {/* 拼团、秒杀、限时特惠不显示 */}
                 {!ACTIVITY_LIST()[info.activityType] && (
-                  <SpGoodsPrice info={curItem ? curItem : info} />
+                  <View className='goods-presale-price-wrap'>
+                    <SpGoodsPrice info={curItem ? curItem : info} presaleLayout />
+                    {showPresaleUi &&
+                    presaleView.mode === 'deposit' &&
+                    presaleView.depositAmountCents > 0 ? (
+                      <View className='goods-presale-deposit-row'>
+                        <Text className='goods-presale-deposit-row__label'>
+                          {$t('c10653e1.a00113')}
+                        </Text>
+                        <SpPrice
+                          unit='cent'
+                          value={presaleView.depositAmountCents}
+                          size={28}
+                          weight={500}
+                          color='#333333'
+                        />
+                      </View>
+                    ) : null}
+                  </View>
                 )}
                 {info.designWorks && info.designWorks.length > 0 && (
                   <View className='goods-info-case' onClick={goToCaseView}>
@@ -735,8 +817,7 @@ function EspierDetail(props) {
                       }}
                     >
                       <View className='btn-share'>
-                        <Text className='iconfont icon-fenxiang-01'></Text>
-                        <Text className='share-txt'>{$t('934ffec2.c31f48')}</Text>
+                        <Text className='iconfont icon-a-fenxiang2'></Text>
                       </View>
                     </View>
                   </View>
@@ -756,6 +837,23 @@ function EspierDetail(props) {
                 }}
               />
 
+              <View className='goods-name-wrap'>
+                <View className='goods-name'>
+                  <View className='goods-name__title-row'>
+                    <Text className='title'>{info.itemName}</Text>
+                  </View>
+                  {info.brief ? <View className='brief'>{info.brief}</View> : null}
+                </View>
+              </View>
+              <View className='item-bn-sales'>
+                {info.salesSetting && (
+                  <View className='item-sales'>{ti('a8427e1f.47df99', [info.sales || 0])}</View>
+                )}
+                {info.store_setting && (
+                  <View className='kc'>{ti('a8427e1f.e203b0', [info.store])}</View>
+                )}
+              </View>
+
               <CompCouponList
                 info={
                   info.couponList.list.length > 3
@@ -765,49 +863,7 @@ function EspierDetail(props) {
                 onClick={handleReceiveCoupon}
               />
 
-              {(promotionPackage.length > 0 || promotionActivity.length > 0) && (
-                <View className='sku-block'>
-                  {promotionPackage.length > 0 && (
-                    <SpCell
-                      title={$t('6c0659eb.f4fb0d')}
-                      isLink
-                      onClick={() => {
-                        Taro.navigateTo({
-                          url: `/subpages/marketing/package-list?id=${info.itemId}&distributor_id=${info.distributorId}`
-                        })
-                      }}
-                    >
-                      <Text className='cell-value'>
-                        {ti('6578cf7b.0fe3d0', [promotionPackage.length])}
-                      </Text>
-                    </SpCell>
-                  )}
-                  {promotionActivity.length > 0 && (
-                    <SpCell
-                      title={$t('dc155244.cd5666')}
-                      isLink
-                      onClick={() => {
-                        setState((draft) => {
-                          draft.promotionOpen = true
-                        })
-                      }}
-                    >
-                      {promotionActivity.map((item, index) => (
-                        <View className='promotion-tag' key={`promotion-tag__${index}`}>
-                          {item.promotionTag}
-                        </View>
-                      ))}
-                    </SpCell>
-                  )}
-                </View>
-              )}
 
-              <View className='goods-name-wrap'>
-                <View className='goods-name'>
-                  <View className='title'>{info.itemName}</View>
-                  <View className='brief'>{info.brief}</View>
-                </View>
-              </View>
               {info.isMedicine == 1 && info?.medicineData?.is_prescription == 1 && (
                 <View className='item-pre'>
                   <View className='item-pre-title'>
@@ -824,21 +880,51 @@ function EspierDetail(props) {
                   </View>
                 </View>
               )}
-              <View className='item-bn-sales'>
-                {/* <View className='item-bn'></View> */}
-                {info.salesSetting && (
-                  <View className='item-sales'>{ti('a8427e1f.47df99', [info.sales || 0])}</View>
-                )}
-                {info.store_setting && (
-                  <View className='kc'>{ti('a8427e1f.e203b0', [info.store])}</View>
-                )}
-              </View>
             </View>
 
-            <CompGroup info={info} />
+            {/* 组合优惠 / 优惠活动：独立白卡，和规格卡同一套行样式 */}
+            {(promotionPackage.length > 0 || promotionActivity.length > 0) && (
+              <View className='goods-info-sku goods-info-promo'>
+                {promotionPackage.length > 0 && (
+                  <SpCell
+                    className='goods-info-sku__cell goods-info-promo__cell'
+                    title={$t('6c0659eb.f4fb0d')}
+                    isLink
+                    onClick={() => {
+                      Taro.navigateTo({
+                        url: `/subpages/marketing/package-list?id=${info.itemId}&distributor_id=${info.distributorId}`
+                      })
+                    }}
+                  >
+                    <Text className='goods-info-sku__value'>
+                      {ti('6578cf7b.0fe3d0', [promotionPackage.length])}
+                    </Text>
+                  </SpCell>
+                )}
+                {promotionActivity.length > 0 && (
+                  <SpCell
+                    className='goods-info-sku__cell goods-info-promo__cell'
+                    title={$t('dc155244.cd5666')}
+                    isLink
+                    onClick={() => {
+                      setState((draft) => {
+                        draft.promotionOpen = true
+                      })
+                    }}
+                  >
+                    {promotionActivity.map((item, index) => (
+                      <View className='promotion-tag' key={`promotion-tag__${index}`}>
+                        {item.promotionTag}
+                      </View>
+                    ))}
+                  </SpCell>
+                )}
+              </View>
+            )}
 
-            {!info.nospec && (
-              <View className='sku-block'>
+            {/* 规格 + 配送地址卡片（Figma 48:1925） */}
+            <View className='goods-info-sku'>
+              {!info.nospec ? (
                 <SpLogin
                   onChange={() => {
                     setState((draft) => {
@@ -847,12 +933,29 @@ function EspierDetail(props) {
                     })
                   }}
                 >
-                  <SpCell title={$t('47ac6066.7c9aea')} isLink>
-                    <Text className='cell-value'>{skuText}</Text>
+                  <SpCell className='goods-info-sku__cell' title={$t('ca46254d.af7660')} isLink>
+                    <Text className='goods-info-sku__value'>
+                      {skuText || $t('ca46254d.708c9d')}
+                    </Text>
                   </SpCell>
                 </SpLogin>
+              ) : null}
+              <SpLogin onChange={handleChooseDeliveryAddress}>
+                <SpCell className='goods-info-sku__cell' title={$t('ca46254d.dd5bc1')} isLink>
+                  <Text className='goods-info-sku__value'>
+                    {deliveryAddressLine || $t('ca46254d.708c9d')}
+                  </Text>
+                </SpCell>
+              </SpLogin>
+            </View>
+
+            <CompGroup info={info} />
+
+            {showPresaleUi ? (
+              <View className='goods-presale-section'>
+                <CompPresalePanel view={presaleView} />
               </View>
-            )}
+            ) : null}
 
             {/* {info.itemParams.length > 0 && <View className='goods-params'>
             <View className='params-hd'>商品参数</View>

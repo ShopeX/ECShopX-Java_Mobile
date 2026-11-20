@@ -218,7 +218,7 @@ function SpGoodsCard(props) {
               </View>
             )}
 
-            {showAddCart && (
+            {showAddCart && !info.presaleFlag && (
               <View onClick={(e) => onChangeToolBar(e)}>
                 <Text className='iconfont icon-gouwuche2' />
               </View>

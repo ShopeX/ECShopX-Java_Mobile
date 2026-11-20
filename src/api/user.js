@@ -174,6 +174,16 @@ export function isSubscribeGoods(item_id, param) {
   return req.get(`/member/item/is_subscribe/${item_id}`, param)
 }
 
+// 订阅预售开始通知
+export function subscribePresale(item_id, param = {}) {
+  return req.post(`/member/subscribe/presale/${item_id}`, param)
+}
+
+// 检测是否已订阅预售通知
+export function isSubscribePresale(item_id, param = {}) {
+  return req.get(`/member/item/is_presale_subscribe/${item_id}`, param)
+}
+
 // 检测是否可以分享
 export function getIsCanShare(param = {}) {
   return req.get('/goods/checkshare/items', param)

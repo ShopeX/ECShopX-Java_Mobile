@@ -55,10 +55,10 @@ export const initialState = {
   community: null, // 社区
   buildingNumber: '', // 楼号
   houseNumber: '', // 房号
-  isPaymentOpend: false,
   isPackageOpend: false,
   isNeedPackage: false, // 是否需要打包
-  openCashier: false,
+  presaleCheckout: null,
+  presaleAgreed: false,
   isPointOpenModal: false,
   routerParams: {},
   deliveryTimeList: {},
