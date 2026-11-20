@@ -50,11 +50,12 @@ const initialState = {
 const $instance = Taro.getCurrentInstance()
 
 // 底栏主按钮字号：与商详底栏 .btn-item-txt（32rpx）保持一致，
-// 用内联样式锁定，避免被 taro-ui 不同 size 变体的字号覆盖
-const SKU_BTN_STYLE = {
+// 用内联样式锁定，避免被 taro-ui 不同 size 变体的字号覆盖。
+// 不可在模块顶层调用 pxTransform：H5 需 initPxTransform 后才有 deviceRatio
+const getSkuBtnStyle = () => ({
   fontSize: Taro.pxTransform(32),
   lineHeight: Taro.pxTransform(98)
-}
+})
 
 function SpSkuSelect(props) {
   const {
@@ -489,7 +490,7 @@ function SpSkuSelect(props) {
       // H5：与 Web 一致，无货/暂无库存（不可订阅）
       if (isWeb) {
         return (
-          <AtButton circle type='primary' disabled customStyle={SKU_BTN_STYLE}>
+          <AtButton circle type='primary' disabled customStyle={getSkuBtnStyle()}>
             {BUY_TOOL_BTNS().NO_STORE.title}
           </AtButton>
         )
@@ -497,21 +498,21 @@ function SpSkuSelect(props) {
       // 小程序：到货通知，支持订阅消息
       if (subscribed) {
         return (
-          <AtButton circle type='primary' disabled customStyle={SKU_BTN_STYLE}>
+          <AtButton circle type='primary' disabled customStyle={getSkuBtnStyle()}>
             {BUY_TOOL_BTNS().SUBSCRIBE.title}
           </AtButton>
         )
       }
       return (
         <SpLogin onChange={handleSubscribe}>
-          <AtButton circle type='primary' loading={subscribeLoading} customStyle={SKU_BTN_STYLE}>
+          <AtButton circle type='primary' loading={subscribeLoading} customStyle={getSkuBtnStyle()}>
             {BUY_TOOL_BTNS().NOTICE.title}
           </AtButton>
         </SpLogin>
       )
     } else if (type == 'picker') {
       return (
-        <AtButton circle type='primary' onClick={onClose} customStyle={SKU_BTN_STYLE}>
+        <AtButton circle type='primary' onClick={onClose} customStyle={getSkuBtnStyle()}>
           {$t('b232790d.38cf16')}
         </AtButton>
       )
@@ -522,7 +523,7 @@ function SpSkuSelect(props) {
           loading={loading}
           type='primary'
           onClick={addToCart}
-          customStyle={SKU_BTN_STYLE}
+          customStyle={getSkuBtnStyle()}
         >
           {btnTxt}
         </AtButton>
@@ -534,7 +535,7 @@ function SpSkuSelect(props) {
           loading={loading}
           type='primary'
           onClick={handleCheckoutAdd}
-          customStyle={SKU_BTN_STYLE}
+          customStyle={getSkuBtnStyle()}
         >
           加入结算
         </AtButton>
@@ -546,7 +547,7 @@ function SpSkuSelect(props) {
           loading={loading}
           type='primary'
           onClick={fastBuy}
-          customStyle={SKU_BTN_STYLE}
+          customStyle={getSkuBtnStyle()}
         >
           {btnTxt}
         </AtButton>
