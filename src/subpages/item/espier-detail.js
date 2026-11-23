@@ -4,7 +4,12 @@
  */
 import React, { useEffect, useRef, useMemo } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
-import Taro, { getCurrentInstance, useShareAppMessage, useShareTimeline } from '@tarojs/taro'
+import Taro, {
+  getCurrentInstance,
+  useShareAppMessage,
+  useShareTimeline,
+  useDidShow
+} from '@tarojs/taro'
 import { View, Text, Swiper, SwiperItem, Video, ScrollView, Image } from '@tarojs/components'
 import { useImmer } from 'use-immer'
 import { AtFloatLayout, AtButton } from 'taro-ui'
@@ -612,25 +617,29 @@ function EspierDetail(props) {
     })
   }
 
-  useEffect(() => {
-    if (!info || !S.getAuthToken()) return undefined
-    let mounted = true
-    const loadDefaultAddress = async () => {
-      try {
-        const { list } = await api.member.addressList()
-        const defaultAddress = list?.find((item) => item.is_def > 0) || list?.[0]
-        if (mounted && defaultAddress) {
-          dispatch(updateChooseAddress(defaultAddress))
-        }
-      } catch (e) {
-        log.debug('load default address failed', e)
+  const loadDefaultAddressIfNeeded = async () => {
+    if (!S.getAuthToken()) return
+    if (address && formatDetailAddressLine(address)) return
+    try {
+      const { list } = await api.member.addressList()
+      const defaultAddress = list?.find((item) => item.is_def > 0) || list?.[0]
+      if (defaultAddress) {
+        dispatch(updateChooseAddress(defaultAddress))
       }
+    } catch (e) {
+      log.debug('load default address failed', e)
     }
-    loadDefaultAddress()
-    return () => {
-      mounted = false
-    }
+  }
+
+  useEffect(() => {
+    if (!info) return undefined
+    loadDefaultAddressIfNeeded()
   }, [Boolean(info)])
+
+  useDidShow(() => {
+    if (!info) return
+    loadDefaultAddressIfNeeded()
+  })
 
   return (
     <SpPage

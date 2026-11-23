@@ -241,7 +241,7 @@ function CartCheckout(props) {
       return () => {
         dispatch(changeCoupon()) // 清空优惠券信息
         dispatch(changeZitiAddress(null)) // 清空自提地址信息
-        dispatch(updateChooseAddress(null)) // 清空地址信息
+        // 不清空全局收货地址：返回商详等页面仍需展示用户已选/默认地址（ECX-11320）
         dispatch(changeZitiStore()) // 清空编辑自提列表选中的数据
       }
     }
