@@ -82,6 +82,19 @@ export function getPresaleTagI18nKey(mode) {
   return mode === 'deposit' ? 'c10653e1.a00101' : 'c10653e1.a00102'
 }
 
+/**
+ * 列表/商详等价格区：预售商品不展示会员体系价（会员/VIP/SVIP）
+ * 主价仍用 doc 映射的销售价 info.price（含门店场景由接口字段决定）
+ */
+export function isPresaleGoodsForPriceDisplay(info) {
+  if (!info || typeof info !== 'object') return false
+  if (info.presaleFlag === true) return true
+  if (info.presale?.presaleView?.isPresale) return true
+  if (toBool(info.is_presale)) return true
+  const apiPresale = extractItemPresale(info)
+  return isPresaleItemActive(apiPresale)
+}
+
 function pickPresalePayStart(presale) {
   if (!presale) return null
   return (
