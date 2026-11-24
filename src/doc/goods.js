@@ -434,7 +434,7 @@ export const ESPIER_DETAIL_GOODS_INFO = {
   specText: '',
   vipgradeGuideTitle: 'vipgrade_guide_title',
   couponList: 'kaquan_list',
-  store: 'store',
+  store: presale.pickDetailStore,
   store_setting: 'store_setting',
   limitNum: 'limit_num',
   // 内购限购
@@ -483,7 +483,8 @@ export const ESPIER_DETAIL_GOODS_INFO = {
       }
     })
   },
-  specItems: ({ spec_items, is_point }) => {
+  specItems: (raw) => {
+    const { spec_items, is_point } = raw
     return pickBy(spec_items, {
       activity_type: 'activity_type',
       approveStatus: 'approve_status',
@@ -498,7 +499,7 @@ export const ESPIER_DETAIL_GOODS_INFO = {
         })
       },
       itemId: 'item_id',
-      store: 'store',
+      store: (row) => presale.pickSpecStore(raw, row),
       limitNum: 'limit_num',
       limitFee: 'limit_fee',
       // price: ({ price }) => price / 100,
