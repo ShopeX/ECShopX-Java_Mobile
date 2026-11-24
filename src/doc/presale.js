@@ -566,6 +566,23 @@ function parseDetailPresale(raw) {
   }
 }
 
+function pickPresaleStock(stock, presaleStock) {
+  return presaleStock != null && presaleStock !== '' ? Number(presaleStock) : stock
+}
+
+/** 商详根级 store：预售用 presale_stock，普通商品仍用 store */
+export function pickDetailStore(raw) {
+  if (!presaleFlag(raw)) return raw.store
+  const ps = extractItemPresale(raw)?.presale_stock ?? raw.presale_stock
+  return pickPresaleStock(raw.store, ps)
+}
+
+/** 商详 SKU 行 store */
+export function pickSpecStore(raw, row) {
+  if (!presaleFlag(raw)) return row.store
+  return pickPresaleStock(row.store, row.presale_stock)
+}
+
 export function parseCheckoutPresale(orderRes) {
   if (!orderRes || typeof orderRes !== 'object') {
     return {

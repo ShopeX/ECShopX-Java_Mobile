@@ -53,7 +53,7 @@ import {
   enrichGoodsDetailActivity,
   getLimitedBuyDetailLines,
   resolveProductPresaleView,
-  buildPresaleBannerText,
+  buildPresaleBannerText
 } from '@/utils'
 import { saveBrowseItem } from '@/utils/browseHistory'
 import { fetchUserFavs, updateChooseAddress } from '@/store/slices/user'
@@ -859,7 +859,9 @@ function EspierDetail(props) {
                   <View className='item-sales'>{ti('a8427e1f.47df99', [info.sales || 0])}</View>
                 )}
                 {info.store_setting && (
-                  <View className='kc'>{ti('a8427e1f.e203b0', [info.store])}</View>
+                  <View className='kc'>
+                    {ti('a8427e1f.e203b0', [curItem ? curItem.store : info.store])}
+                  </View>
                 )}
               </View>
 
