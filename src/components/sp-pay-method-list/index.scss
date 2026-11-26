@@ -31,12 +31,16 @@
     }
   }
 
-  &__icon {
+  &__item .iconfont.sp-pay-method-list__icon {
+    display: inline-flex;
     flex-shrink: 0;
-    width: 40px;
-    font-size: 40px;
-    line-height: 1;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
     margin-right: 20px;
+    font-size: 48px;
+    line-height: 1;
   }
 
   &__name {
@@ -55,9 +59,14 @@
     line-height: 40px;
   }
 
-  &__check {
+  &__item .iconfont.sp-pay-method-list__check {
+    display: inline-flex;
     flex-shrink: 0;
-    font-size: 36px;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
     line-height: 1;
     color: var(--color-primary);
 
