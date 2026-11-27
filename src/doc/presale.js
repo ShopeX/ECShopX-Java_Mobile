@@ -598,3 +598,29 @@ export function parseOrderPresale(orderRes) {
   if (!orderRes || typeof orderRes !== 'object') return { isPresaleOrder: false }
   return pickBy(orderRes, ORDER_PRESALE)
 }
+
+/**
+ * 线下转账：展示/提交金额（分）。
+ * 预售订单按当前支付节点取 presale_payable_fee（定金/尾款由后端与 merge 逻辑归一）；
+ * 非预售仍用 total_fee。
+ */
+export function resolveOrderOfflinePayFeeCents(orderInfo = {}, presaleDetail) {
+  const merged = mergePresaleDetailForOrder(orderInfo, presaleDetail)
+  const presale = parseOrderPresale(merged)
+  const hasPresaleType = Boolean(normalizePresaleMode(merged.presale_type))
+  const isPresale =
+    presale.isPresaleOrder ||
+    Boolean(merged.is_presale) ||
+    merged.order_class === 'presale' ||
+    hasPresaleType
+
+  if (isPresale) {
+    const payable = Number(merged.presale_payable_fee ?? presale.currentPayableCents)
+    if (Number.isFinite(payable) && payable >= 0) {
+      return Math.round(payable)
+    }
+  }
+
+  const total = Number(merged.total_fee ?? orderInfo?.total_fee)
+  return Number.isFinite(total) ? Math.round(total) : 0
+}

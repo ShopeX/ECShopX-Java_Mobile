@@ -50,23 +50,23 @@ function SpPayMethodList(props) {
             key={`pay-method__${channel}`}
             onClick={() => onChange(item)}
           >
-            <Text
+            <View
               className={classNames('iconfont', 'sp-pay-method-list__icon', icon.icon)}
               style={{ color: icon.color }}
-            ></Text>
+            />
             <Text className='sp-pay-method-list__name'>{item.paymentName}</Text>
             {channel === 'deposit' ? (
               <Text className='sp-pay-method-list__extra'>
                 {ti('1dbb17ae.88728d', [formatBalance(userInfo?.deposit)])}
               </Text>
             ) : null}
-            <Text
+            <View
               className={classNames(
                 'iconfont',
                 'sp-pay-method-list__check',
                 checked ? 'icon-roundcheckfill' : 'icon-round'
               )}
-            ></Text>
+            />
           </View>
         )
       })}
