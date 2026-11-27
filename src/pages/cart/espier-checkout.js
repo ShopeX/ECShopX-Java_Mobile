@@ -1479,9 +1479,12 @@ function CartCheckout(props) {
     if (!isPresaleCheckoutActive) {
       return totalInfo.total_fee
     }
-    const presalePayable = presaleCheckout?.presalePayableCents
-    if (presalePayable != null && Number(presalePayable) > 0) {
-      return presalePayable
+    // 优先 presale_payable_fee（含积分抵扣后实付，允许为 0）
+    if (presaleCheckout?.presalePayableCents != null) {
+      const n = Number(presaleCheckout.presalePayableCents)
+      if (Number.isFinite(n)) {
+        return n
+      }
     }
     if (isTailCheckout && presaleCheckout?.tailPayableCents != null) {
       return presaleCheckout.tailPayableCents
@@ -1492,6 +1495,10 @@ function CartCheckout(props) {
     return totalInfo.total_fee
   }
   const payableCents = resolveCheckoutPayableCents()
+  const presaleItemPayableCents =
+    presaleCheckout?.presalePayableCents != null
+      ? Number(presaleCheckout.presalePayableCents)
+      : presaleCheckout?.depositPayableCents
 
   const renderFooter = () => {
     return (
@@ -1560,7 +1567,10 @@ function CartCheckout(props) {
   // 定金行：仅单商品定金预售时展示
   const realItemCount = detailInfo.filter((item) => !item.isRecommend).length
   const showItemDeposit =
-    isDepositCheckout && realItemCount === 1 && presaleCheckout?.depositPayableCents > 0
+    isDepositCheckout &&
+    realItemCount === 1 &&
+    presaleItemPayableCents != null &&
+    Number.isFinite(Number(presaleItemPayableCents))
 
   const renderGoodsComp = () => {
     return (
@@ -1581,7 +1591,7 @@ function CartCheckout(props) {
                     presaleTag={item.isRecommend ? '' : presaleTagText}
                     presaleDeposit={
                       showItemDeposit ? (
-                        <SpPrice unit='cent' value={presaleCheckout.depositPayableCents} />
+                        <SpPrice unit='cent' value={presaleItemPayableCents} />
                       ) : null
                     }
                     onRemove={item.isRecommend ? handleRecommendItemRemove : undefined}
