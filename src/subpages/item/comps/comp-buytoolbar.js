@@ -6,7 +6,7 @@ import { useSelector, useDispatch } from 'react-redux'
 import Taro, { getCurrentInstance } from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { SpButton, SpLogin, SpPrice } from '@/components'
-import { classNames, navigateTo, showToast, isWeb } from '@/utils'
+import { classNames, navigateTo, showToast, isWeb, getDistributorId } from '@/utils'
 import { addCart } from '@/store/slices/cart'
 import { ACTIVITY_LIST, BUY_TOOL_BTNS } from '@/consts'
 import { fetchUserFavs, addUserFav, deleteUserFav } from '@/store/slices/user'
@@ -22,6 +22,7 @@ function CompGoodsBuyToolbar(props) {
     onFastBuy = () => {},
     info,
     presaleView = null,
+    distributorId = null,
     onChange = () => {},
     onSubscribe = () => {}
   } = props
@@ -30,6 +31,16 @@ function CompGoodsBuyToolbar(props) {
   const { favs = [] } = useSelector((state) => state.user)
   const $instance = getCurrentInstance() || {}
   const dispatch = useDispatch()
+  const isEmptyDtid = (v) => v == null || v === '' || v === 'undefined' || v === 'null'
+  const resolveDistributorId = () => {
+    const routerDtid = $instance?.router?.params?.dtid
+    if (!isEmptyDtid(distributorId)) return distributorId
+    if (!isEmptyDtid(routerDtid)) return routerDtid
+    if (info?.distributorId != null && !isEmptyDtid(info.distributorId)) {
+      return info.distributorId
+    }
+    return getDistributorId()
+  }
   const btns = []
 
   if (!info) {
@@ -66,9 +77,7 @@ function CompGoodsBuyToolbar(props) {
       if (activePresaleView.payPhase === 'not_started') {
         // 已订阅态只认预售专用字段，避免和到货通知订阅混用
         const presaleSubscribed = info.presaleSubscribe
-        if (isWeb) {
-          btns.push(presaleBtns.PRESALE_NOT_STARTED)
-        } else if (presaleSubscribed) {
+        if (presaleSubscribed) {
           btns.push(presaleBtns.PRESALE_SUBSCRIBED)
         } else {
           btns.push(presaleBtns.PRESALE_SUBSCRIBE)
@@ -134,22 +143,49 @@ function CompGoodsBuyToolbar(props) {
   RenderBtns()
 
   const onChangeLogin = async ({ key }) => {
-    const { dtid, card_id, user_card_id } = $instance?.router?.params
+    const { card_id, user_card_id } = $instance?.router?.params
+    const subscribeDistributorId = resolveDistributorId()
     console.log('onChangeLogin:', key)
+    if (key === 'presale_subscribed') {
+      if (!info.presaleSubscribe) return false
+
+      const { confirm } = await Taro.showModal({
+        content: $t('c10653e1.a00125'),
+        cancelText: $t('61e2d21a.625fb2'),
+        confirmText: $t('c29e2520.98cb95')
+      })
+      if (!confirm) return
+
+      try {
+        await api.user.subscribePresale(info.itemId, {
+          distributor_id: subscribeDistributorId
+        })
+        onSubscribe('presale_unsubscribe')
+        showToast($t('c73c4371.2111cc'))
+      } catch (e) {
+        showToast(e?.message || $t('4d9ffcb1.7481a1'))
+      }
+      return
+    }
     if (key === 'presale_subscribe') {
       if (info.presaleSubscribe) return false
 
       if (isWeb) {
-        showToast($t('21544271.a793a0'))
+        showToast($t('c10653e1.a00124'))
         return
       }
 
       try {
         const { template_id } = await api.user.newWxaMsgTmpl({
           temp_name: 'yykweishop',
-          source_type: 'presale'
+          source_type: 'presale',
+          distributor_id: subscribeDistributorId
         })
         const tmplIds = Array.isArray(template_id) ? template_id : template_id ? [template_id] : []
+        if (!tmplIds.length) {
+          showToast($t('c10653e1.a00124'))
+          return
+        }
         await new Promise((resolve, reject) => {
           Taro.requestSubscribeMessage({
             tmplIds,
@@ -157,13 +193,18 @@ function CompGoodsBuyToolbar(props) {
             fail: reject
           })
         })
-        await api.user.subscribePresale(info.itemId, { distributor_id: dtid })
+        await api.user.subscribePresale(info.itemId, {
+          distributor_id: subscribeDistributorId
+        })
         onSubscribe('presale_subscribe')
         showToast($t('21544271.9f91d7'))
       } catch (e) {
-        // 用户拒绝订阅消息时不置「已订阅」，下次还能再点
-        if (e?.errMsg?.includes?.('cancel')) return
-        showToast(e?.message || $t('21544271.a793a0'))
+        const errText = String(e?.errMsg || e?.message || '')
+        // 用户拒绝订阅消息时不登记、不置「已订阅」
+        if (errText.includes('cancel') || errText.includes('deny')) {
+          return
+        }
+        showToast(errText || $t('c10653e1.a00124'))
       }
     } else if (key == 'notice') {
       const { subscribe } = info
@@ -174,7 +215,9 @@ function CompGoodsBuyToolbar(props) {
         return
       }
 
-      await api.user.subscribeGoods(info.itemId, { distributor_id: dtid })
+      await api.user.subscribeGoods(info.itemId, {
+        distributor_id: subscribeDistributorId
+      })
       const { template_id } = await api.user.newWxaMsgTmpl({
         temp_name: 'yykweishop',
         source_type: 'goods'
@@ -193,7 +236,7 @@ function CompGoodsBuyToolbar(props) {
       const { itemId } = info
       const { status } = await api.cart.exchangeGood({
         item_id: itemId,
-        distributor_id: dtid,
+        distributor_id: subscribeDistributorId,
         user_card_id
       })
       if (status) {
@@ -241,7 +284,8 @@ function CompGoodsBuyToolbar(props) {
         })}
       >
         {btns.map((item, index) => {
-          if (item.btnStatus == 'disabled') {
+          const isStaticBtn = item.btnStatus === 'disabled'
+          if (isStaticBtn) {
             return (
               <View
                 className={classNames('btn-item', `btn-${item.btnStatus}`)}

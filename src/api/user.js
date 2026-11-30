@@ -174,7 +174,7 @@ export function isSubscribeGoods(item_id, param) {
   return req.get(`/member/item/is_subscribe/${item_id}`, param)
 }
 
-// 订阅预售开始通知
+// 预售开售通知：上报订阅 / 取消订阅（同一 POST，后端按当前状态切换）
 export function subscribePresale(item_id, param = {}) {
   return req.post(`/member/subscribe/presale/${item_id}`, param)
 }

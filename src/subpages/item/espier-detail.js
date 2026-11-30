@@ -341,8 +341,8 @@ function EspierDetail(props) {
     const { user_id: subscribe = false } = await api.user.isSubscribeGoods(id, {
       distributor_id: resolveDistributorId()
     })
-    // 是否已订阅预售预购通知（接口未就绪时返回 false，保留本地已订阅态）
-    const presaleSubscribe = await fetchPresaleSubscribe(itemDetail)
+    // 是否已订阅预售预购通知
+    const apiPresaleSubscribe = await fetchPresaleSubscribe(itemDetail)
 
     // setNavigationBarTitle(data.itemName)
 
@@ -358,10 +358,14 @@ function EspierDetail(props) {
       })
     }
     setState((draft) => {
+      const keepLocalPresaleSubscribe =
+        !apiPresaleSubscribe &&
+        draft.info?.presaleSubscribe &&
+        String(draft.info?.itemId) === String(data?.itemId)
       draft.info = {
         ...data,
         subscribe,
-        presaleSubscribe
+        presaleSubscribe: apiPresaleSubscribe || keepLocalPresaleSubscribe
       }
       draft.rawDetail = itemDetail
       draft.play = data.video ? true : false // 辉绮需求
@@ -399,16 +403,28 @@ function EspierDetail(props) {
   const fetchPresaleSubscribe = async (detail) => {
     if (!S.getAuthToken() || !detail) return false
     if (!resolveProductPresaleView(detail).isPresale) return false
+    const itemId = detail.item_id ?? detail.goods_id ?? id
+    if (!itemId) return false
     try {
-      const res = await api.user.isSubscribePresale(id, {
+      const res = await api.user.isSubscribePresale(itemId, {
         distributor_id: resolveDistributorId(),
         showError: false
       })
-      return Boolean(res?.is_subscribe)
+      const { user_id } = res || {}
+      return Boolean(user_id)
     } catch (e) {
       log.debug('isSubscribePresale failed', e)
       return false
     }
+  }
+
+  const refreshPresaleSubscribeState = async () => {
+    const detail = rawDetail
+    if (!detail || !info) return
+    const subscribed = await fetchPresaleSubscribe(detail)
+    setState((draft) => {
+      if (draft.info) draft.info.presaleSubscribe = subscribed
+    })
   }
 
   const getRecommendList = async (goodsInfo) => {
@@ -639,6 +655,9 @@ function EspierDetail(props) {
   useDidShow(() => {
     if (!info) return
     loadDefaultAddressIfNeeded()
+    if (S.getAuthToken()) {
+      refreshPresaleSubscribeState()
+    }
   })
 
   return (
@@ -684,13 +703,27 @@ function EspierDetail(props) {
           <CompBuytoolbar
             info={info}
             presaleView={presaleView}
+            distributorId={resolveDistributorId()}
             onChange={onChangeToolBar}
             onSubscribe={async (key) => {
               if (key === 'presale_subscribe') {
-                const subscribed = await fetchPresaleSubscribe(info)
+                // 订阅接口已成功：先乐观更新按钮，避免 is_subscribe 未及时返回又把态打回
                 setState((draft) => {
-                  if (draft.info) draft.info.presaleSubscribe = subscribed
+                  if (draft.info) draft.info.presaleSubscribe = true
                 })
+                const subscribed = await fetchPresaleSubscribe(rawDetail || info)
+                if (subscribed) {
+                  setState((draft) => {
+                    if (draft.info) draft.info.presaleSubscribe = true
+                  })
+                }
+                return
+              }
+              if (key === 'presale_unsubscribe') {
+                setState((draft) => {
+                  if (draft.info) draft.info.presaleSubscribe = false
+                })
+                await refreshPresaleSubscribeState()
                 return
               }
               fetch()
