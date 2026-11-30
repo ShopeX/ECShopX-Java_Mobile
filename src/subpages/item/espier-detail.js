@@ -406,10 +406,7 @@ function EspierDetail(props) {
     const itemId = detail.item_id ?? detail.goods_id ?? id
     if (!itemId) return false
     try {
-      const res = await api.user.isSubscribePresale(itemId, {
-        distributor_id: resolveDistributorId(),
-        showError: false
-      })
+      const res = await api.user.isSubscribePresale(itemId, { showError: false })
       const { user_id } = res || {}
       return Boolean(user_id)
     } catch (e) {
