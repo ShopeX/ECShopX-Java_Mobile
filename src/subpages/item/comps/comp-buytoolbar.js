@@ -157,9 +157,7 @@ function CompGoodsBuyToolbar(props) {
       if (!confirm) return
 
       try {
-        await api.user.subscribePresale(info.itemId, {
-          distributor_id: subscribeDistributorId
-        })
+        await api.user.subscribePresale(info.itemId)
         onSubscribe('presale_unsubscribe')
         showToast($t('c73c4371.2111cc'))
       } catch (e) {
@@ -178,8 +176,7 @@ function CompGoodsBuyToolbar(props) {
       try {
         const { template_id } = await api.user.newWxaMsgTmpl({
           temp_name: 'yykweishop',
-          source_type: 'presale',
-          distributor_id: subscribeDistributorId
+          source_type: 'presale'
         })
         const tmplIds = Array.isArray(template_id) ? template_id : template_id ? [template_id] : []
         if (!tmplIds.length) {
@@ -193,9 +190,7 @@ function CompGoodsBuyToolbar(props) {
             fail: reject
           })
         })
-        await api.user.subscribePresale(info.itemId, {
-          distributor_id: subscribeDistributorId
-        })
+        await api.user.subscribePresale(info.itemId)
         onSubscribe('presale_subscribe')
         showToast($t('21544271.9f91d7'))
       } catch (e) {

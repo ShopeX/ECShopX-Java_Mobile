@@ -346,7 +346,6 @@ function CartCheckout(props) {
         const { template_id: presaleTmplIds } = await api.user.newWxaMsgTmpl({
           temp_name: 'yykweishop',
           source_type: 'presale',
-          distributor_id: shop_id,
           showError: false
         })
         const presaleTmps = Array.isArray(presaleTmplIds)
@@ -358,10 +357,7 @@ function CartCheckout(props) {
           try {
             await Taro.requestSubscribeMessage({ tmplIds: presaleTmps })
             for (const itemId of presaleItemIds) {
-              await api.user.subscribePresale(itemId, {
-                distributor_id: shop_id,
-                showError: false
-              })
+              await api.user.subscribePresale(itemId, { showError: false })
             }
           } catch (e) {
             log.debug('presale subscribe at checkout skipped', e)
