@@ -353,6 +353,7 @@ function CartCheckout(props) {
         const { template_id: presaleTmplIds } = await api.user.newWxaMsgTmpl({
           temp_name: 'yykweishop',
           source_type: 'presale',
+          distributor_id: shop_id,
           showError: false
         })
         const presaleTmps = Array.isArray(presaleTmplIds)
