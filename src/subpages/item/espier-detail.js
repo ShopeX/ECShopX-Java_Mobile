@@ -685,11 +685,11 @@ function EspierDetail(props) {
             info={info}
             presaleView={presaleView}
             onChange={onChangeToolBar}
-            onSubscribe={(key) => {
-              // 预售订阅：接口未就绪时只翻转本地态，避免重新拉详情把「已订阅」冲掉
+            onSubscribe={async (key) => {
               if (key === 'presale_subscribe') {
+                const subscribed = await fetchPresaleSubscribe(info)
                 setState((draft) => {
-                  if (draft.info) draft.info.presaleSubscribe = true
+                  if (draft.info) draft.info.presaleSubscribe = subscribed
                 })
                 return
               }

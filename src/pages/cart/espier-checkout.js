@@ -342,6 +342,38 @@ function CartCheckout(props) {
     }
 
     if (isWeixin) {
+      if (presaleCheckout?.isPresaleCheckout) {
+        const presaleItemIds = [
+          ...new Set(
+            detailInfo
+              .filter((item) => !item.isRecommend && item.itemId)
+              .map((item) => item.itemId)
+          )
+        ]
+        const { template_id: presaleTmplIds } = await api.user.newWxaMsgTmpl({
+          temp_name: 'yykweishop',
+          source_type: 'presale',
+          showError: false
+        })
+        const presaleTmps = Array.isArray(presaleTmplIds)
+          ? presaleTmplIds
+          : presaleTmplIds
+            ? [presaleTmplIds]
+            : []
+        if (presaleTmps.length) {
+          try {
+            await Taro.requestSubscribeMessage({ tmplIds: presaleTmps })
+            for (const itemId of presaleItemIds) {
+              await api.user.subscribePresale(itemId, {
+                distributor_id: shop_id,
+                showError: false
+              })
+            }
+          } catch (e) {
+            log.debug('presale subscribe at checkout skipped', e)
+          }
+        }
+      }
       const templeparams = {
         temp_name: 'yykweishop',
         source_type: receiptType === 'logistics' ? 'logistics_order' : 'ziti_order'
