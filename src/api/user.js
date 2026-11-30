@@ -181,7 +181,7 @@ export function subscribePresale(item_id, param = {}) {
 
 // 检测是否已订阅预售通知
 export function isSubscribePresale(item_id, param = {}) {
-  return req.get(`/member/item/is_presale_subscribe/${item_id}`, param)
+  return req.get(`/member/presale/is_subscribe/${item_id}`, param)
 }
 
 // 检测是否可以分享

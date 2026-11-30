@@ -145,21 +145,24 @@ function CompGoodsBuyToolbar(props) {
       }
 
       try {
-        await api.user.subscribePresale(info.itemId, { distributor_id: dtid })
         const { template_id } = await api.user.newWxaMsgTmpl({
           temp_name: 'yykweishop',
-          source_type: 'goods'
+          source_type: 'presale'
         })
-        Taro.requestSubscribeMessage({
-          tmplIds: template_id,
-          success: () => {
-            onSubscribe('presale_subscribe')
-            showToast($t('21544271.9f91d7'))
-          },
-          // 用户拒绝订阅消息时不置「已订阅」，下次还能再点
-          fail: () => {}
+        const tmplIds = Array.isArray(template_id) ? template_id : template_id ? [template_id] : []
+        await new Promise((resolve, reject) => {
+          Taro.requestSubscribeMessage({
+            tmplIds,
+            success: resolve,
+            fail: reject
+          })
         })
+        await api.user.subscribePresale(info.itemId, { distributor_id: dtid })
+        onSubscribe('presale_subscribe')
+        showToast($t('21544271.9f91d7'))
       } catch (e) {
+        // 用户拒绝订阅消息时不置「已订阅」，下次还能再点
+        if (e?.errMsg?.includes?.('cancel')) return
         showToast(e?.message || $t('21544271.a793a0'))
       }
     } else if (key == 'notice') {
