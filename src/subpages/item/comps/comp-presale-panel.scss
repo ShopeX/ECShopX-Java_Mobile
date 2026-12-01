@@ -99,6 +99,10 @@
     color: #1a1d20;
     line-height: 32px;
     word-break: break-all;
+
+    &--multiline {
+      line-height: 36px;
+    }
   }
 
   &__rule {
