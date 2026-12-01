@@ -36,7 +36,14 @@ function CompPresalePanel(props) {
 
   const showSteps = view.mode === 'deposit'
 
-  const showDepositMeta = view.mode === 'deposit' && (balanceRange || deliveryDisplay)
+  const depositNoteText = (() => {
+    const custom = String(view.ruleContent || '').trim()
+    return custom || $t('c10653e1.a00127')
+  })()
+
+  const showDepositMeta =
+    view.mode === 'deposit' &&
+    (balanceRange || deliveryDisplay || view.showDepositNonRefundableNote)
   const showFullMeta = view.mode === 'full' && deliveryDisplay
 
   return (
@@ -75,6 +82,19 @@ function CompPresalePanel(props) {
               <Text className='comp-presale-panel__row-value'>{deliveryDisplay}</Text>
             </View>
           ) : null}
+          {view.showDepositNonRefundableNote ? (
+            <View className='comp-presale-panel__row'>
+              <Text className='comp-presale-panel__row-label'>{$t('c10653e1.a00126')}</Text>
+              <Text
+                className={classNames(
+                  'comp-presale-panel__row-value',
+                  'comp-presale-panel__row-value--multiline'
+                )}
+              >
+                {depositNoteText}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -87,10 +107,6 @@ function CompPresalePanel(props) {
             </View>
           ) : null}
         </View>
-      ) : null}
-
-      {view.showDepositNonRefundableNote ? (
-        <Text className='comp-presale-panel__note'>{$t('c10653e1.a00111')}</Text>
       ) : null}
     </View>
   )

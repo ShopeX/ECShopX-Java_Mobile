@@ -31,6 +31,12 @@ function toBool(value) {
   return false
 }
 
+/** 定金是否可退：接口 0/false 为不可退，缺省视为可退 */
+function resolveDepositRefundable(value) {
+  if (value === false || value === 0 || value === '0') return false
+  return true
+}
+
 function toNumber(value) {
   if (value === null || value === undefined || value === '') return null
   const num = Number(value)
@@ -169,7 +175,7 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
     const deliveryText = resolvePresaleDeliveryText(apiPresale)
 
     const ruleContent = String(apiPresale.rule_content ?? apiPresale.refund_rule ?? '').trim()
-    const depositRefundable = apiPresale.deposit_refundable !== false
+    const depositRefundable = resolveDepositRefundable(apiPresale.deposit_refundable)
 
     return {
       isPresale: true,
@@ -204,7 +210,7 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
   const deliveryText = resolvePresaleDeliveryText(info)
 
   const ruleContent = String(info.rule_content ?? info.refund_rule ?? '').trim()
-  const depositRefundable = info.deposit_refundable !== false
+  const depositRefundable = resolveDepositRefundable(info.deposit_refundable)
 
   return {
     isPresale: true,

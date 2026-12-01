@@ -4308,5 +4308,7 @@
   "c10653e1.a00122": "Balance (paid)",
   "c10653e1.a00123": "Picked up",
   "c10653e1.a00124": "Complete subscription notification in mini-program",
-  "c10653e1.a00125": "Cancel presale launch notification?"
+  "c10653e1.a00125": "Cancel presale launch notification?",
+  "c10653e1.a00126": "Deposit terms",
+  "c10653e1.a00127": "Deposits are non-refundable except for merchant-related reasons. Please confirm before paying."
 }
