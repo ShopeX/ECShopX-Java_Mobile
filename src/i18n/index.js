@@ -25,7 +25,7 @@ export {
 export { useTranslation, Trans } from 'react-i18next'
 
 /**
- * 当前存储侧语言码（zhcn | zhtw | en | ar | ja | ru）
+ * 当前存储侧语言码（zhcn | zhtw | en | ar | ja | ru | ko）
  */
 export function getLocale() {
   const lng = i18n.resolvedLanguage || i18n.language || 'en'
@@ -44,6 +44,9 @@ export function getLocale() {
   }
   if (lower.startsWith('ru')) {
     return 'ru'
+  }
+  if (lower.startsWith('ko') || lower === 'kr') {
+    return 'ko'
   }
   if (lower.startsWith('ar')) {
     return 'ar'

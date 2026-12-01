@@ -15,7 +15,8 @@ export const STORAGE_TO_I18N = {
   en: 'en',
   ar: 'ar',
   ja: 'ja',
-  ru: 'ru'
+  ru: 'ru',
+  ko: 'ko'
 }
 
 /** i18next lng → 存储用语言码 */
@@ -25,11 +26,12 @@ export const I18N_TO_STORAGE = {
   en: 'en',
   ar: 'ar',
   ja: 'ja',
-  ru: 'ru'
+  ru: 'ru',
+  ko: 'ko'
 }
 
 /** 可选语言顺序（与 Taro 存储 lang 一致） */
-export const SUPPORTED_STORAGE_LANGS = ['zhcn', 'zhtw', 'en', 'ar', 'ja', 'ru']
+export const SUPPORTED_STORAGE_LANGS = ['zhcn', 'zhtw', 'en', 'ar', 'ja', 'ru', 'ko']
 
 const STORAGE_LANG_ALIASES = {
   'zh-cn': 'zhcn',
@@ -54,7 +56,11 @@ const STORAGE_LANG_ALIASES = {
   jp: 'ja',
   ru: 'ru',
   'ru-ru': 'ru',
-  'ru_ru': 'ru'
+  'ru_ru': 'ru',
+  ko: 'ko',
+  'ko-kr': 'ko',
+  'ko_kr': 'ko',
+  kr: 'ko'
 }
 
 export function normalizeStorageLang(storageLang) {
@@ -145,7 +151,8 @@ function loadLocalePackage() {
           resources.en ||
           resources.ar ||
           resources.ja ||
-          resources.ru
+          resources.ru ||
+          resources.ko
         ) {
           resolve()
         } else {
@@ -168,7 +175,8 @@ function loadLocalePackage() {
           resources.en ||
           resources.ar ||
           resources.ja ||
-          resources.ru)
+          resources.ru ||
+          resources.ko)
       ) {
         Taro.__i18nResources = {
           ...(Taro.__i18nResources || {}),
@@ -219,7 +227,7 @@ async function loadI18nResource(storageLang) {
 }
 
 /**
- * 与 Taro 存储语言对齐（zhcn / zhtw / en / ar / ja / ru）
+ * 与 Taro 存储语言对齐（zhcn / zhtw / en / ar / ja / ru / ko）
  * @param {string} storageLang
  */
 export async function syncI18nLanguage(storageLang) {

@@ -41,7 +41,11 @@ const API_CODE_TO_STORAGE = {
   jp: 'ja',
   ru: 'ru',
   'ru-RU': 'ru',
-  'ru-ru': 'ru'
+  'ru-ru': 'ru',
+  ko: 'ko',
+  'ko-KR': 'ko',
+  'ko-kr': 'ko',
+  kr: 'ko'
 }
 
 function mapApiCodeToStorage(code) {

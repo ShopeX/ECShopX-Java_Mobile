@@ -235,7 +235,8 @@ class API {
         zhtw: 'zh-TW',
         ar: 'ar-SA',
         ja: 'ja-JP',
-        ru: 'ru-RU'
+        ru: 'ru-RU',
+        ko: 'ko-KR'
       }
       query['country_code'] = langMap[lang || process.env.APP_COUNTRY_CODE]
     }
