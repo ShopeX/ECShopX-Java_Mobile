@@ -118,18 +118,13 @@ export function itemHistory(params) {
   return req.get('/member/browse/history/list', params)
 }
 
-export function getRechargeNumber(params = {}) {
-  return req.get('/deposit/rechargerules', params)
+export function getRechargeNumber() {
+  return req.get('/deposit/rechargerules')
 }
 
 // 充值
 export function rehcargePay(params) {
   return req.post('/deposit/recharge', params)
-}
-
-/** 储值支付适用范围（结算页）：eligible + message */
-export function getDepositPayEligibility(params = {}) {
-  return req.get('/deposit/pay-eligibility', params)
 }
 
 export function qrcodeData() {
@@ -156,19 +151,12 @@ export function pointTotal() {
   return req.get('/point/member/info')
 }
 
-/** 充值/流水记录：outin_type=recharge|income|outcome */
 export function depositList(params = {}) {
   return req.get('/deposit/list', params)
 }
 
-/** 余额概览：deposit_yuan / month_consume_yuan / enabled / description_content */
 export function depositTotal() {
   return req.get('/deposit/info')
-}
-
-/** 余额支付订单记录 */
-export function depositConsumeOrders(params = {}) {
-  return req.get('/deposit/consume/orders', params)
 }
 
 export function depositPay(params = {}) {
@@ -177,16 +165,6 @@ export function depositPay(params = {}) {
 
 export function depositPayRule() {
   return req.get('/deposit/recharge/agreement')
-}
-
-/** 提交充值本金退款申请 body: { recharge_trade_id } */
-export function depositRefundApply(params = {}) {
-  return req.post('/deposit/refund-applies', params)
-}
-
-/** 撤销退款申请（仅 pending） */
-export function depositRefundCancel(applyId) {
-  return req.post(`/deposit/refund-applies/${applyId}/cancel`)
 }
 
 export function formId(formid) {

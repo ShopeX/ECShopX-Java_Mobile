@@ -236,43 +236,7 @@ export const BUY_TOOL_BTNS = () => ({
   // 兑换券商品
   EX_CHANGE: { title: $t('e3a5dbf4.525bb2'), key: 'exchange', btnStatus: 'active' },
   // 兑换积分商品
-  EX_CHANGE_POINT: { title: $t('e3a5dbf4.525bb2'), key: 'exchange_point', btnStatus: 'active' },
-  // 预售
-  PRESALE_DEPOSIT: {
-    title: $t('c10653e1.a00115'),
-    key: 'presale_deposit',
-    btnStatus: 'active'
-  },
-  PRESALE_FAST_BUY: {
-    title: $t('e3a5dbf4.5fd2f9'),
-    key: 'presale_fastbuy',
-    btnStatus: 'active'
-  },
-  PRESALE_NO_STORE: {
-    title: $t('c10653e1.a00114'),
-    key: 'presale_nostore',
-    btnStatus: 'disabled'
-  },
-  PRESALE_NOT_STARTED: {
-    title: $t('c10653e1.a0010a'),
-    key: 'presale_not_started',
-    btnStatus: 'disabled'
-  },
-  PRESALE_SUBSCRIBE: {
-    title: $t('c10653e1.a0011b'),
-    key: 'presale_subscribe',
-    btnStatus: 'active'
-  },
-  PRESALE_SUBSCRIBED: {
-    title: $t('c10653e1.a0011c'),
-    key: 'presale_subscribed',
-    btnStatus: 'default'
-  },
-  PRESALE_ENDED: {
-    title: $t('c10653e1.a0010c'),
-    key: 'presale_ended',
-    btnStatus: 'disabled'
-  }
+  EX_CHANGE_POINT: { title: $t('e3a5dbf4.525bb2'), key: 'exchange_point', btnStatus: 'active' }
 })
 export const COUPON_TYPE = () => ({
   new_gift: {

@@ -376,8 +376,6 @@ const config = {
         // 储值
         'pages/recharge/index',
         'pages/recharge/history',
-        'pages/recharge/balance',
-        'pages/recharge/consume',
         // cart
         // 'pages/cart/coupon-picker',
         'pages/cart/drug-info',

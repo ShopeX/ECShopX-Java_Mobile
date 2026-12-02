@@ -71,7 +71,7 @@ function TradeZitiList(props) {
       pager: { count: total },
       rate_status
     } = await api.trade.list(params)
-    const tempList = pickBy(doc.presale.mapTradeListWithPresale(list), doc.trade.TRADE_ITEM)
+    const tempList = pickBy(list, doc.trade.TRADE_ITEM)
     // console.log('tempList:', tempList)
     setState((draft) => {
       draft.tradeList = [...tradeList, ...tempList]

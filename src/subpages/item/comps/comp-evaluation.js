@@ -65,7 +65,6 @@ function CompEvaluation(props) {
     <View className={classNames('comp-evaluation', className)} onClick={onViewMore}>
       <View className='evaluation-hd'>
         <View className='title'>{ti('72c4b1f1.0c834e', [allNum || 0])}</View>
-        <Text className='evaluation-hd__more'>{$t('72c4b1f1.7ec4ea')}</Text>
       </View>
       <View className={classNames('evaluation-bd', isEmpty ? 'evaluation-bd--empty' : 'evaluation-bd--list')}>
         {list.map((item) => (

@@ -10,7 +10,6 @@ import { View, ScrollView } from '@tarojs/components'
 import { AtButton } from 'taro-ui'
 import { SpCell, SpPage, SpUpload, SpImage, SpInput as AtInput } from '@/components'
 import api from '@/api'
-import doc from '@/doc'
 import { showToast, formatDateTime, classNames } from '@/utils'
 import { useTranslation, $t } from '@/i18n'
 
@@ -68,7 +67,7 @@ function OfflineTransfer() {
       }
     }
 
-    const { orderInfo, presaleDetail } = await api.trade.detail(order_id, _params)
+    const { orderInfo } = await api.trade.detail(order_id, _params)
     //获取收款账户列表
     const { list: _accountList, setting: _setting } = await api.trade.getAackaccountList()
 
@@ -127,7 +126,7 @@ function OfflineTransfer() {
     }
 
     setState((draft) => {
-      draft.totalFee = doc.presale.resolveOrderOfflinePayFeeCents(orderInfo, presaleDetail)
+      draft.totalFee = orderInfo.total_fee
       draft.accountList = _accountList
       draft.info = _info
       draft.setting = _setting

@@ -18,9 +18,7 @@ import {
   VERSION_PLATFORM,
   VERSION_IN_PURCHASE,
   isWeixin,
-  collectLimitedBuyTagTexts,
-  getPresaleTagI18nKey,
-  isPresaleGoodsForPriceDisplay
+  collectLimitedBuyTagTexts
 } from '@/utils'
 import { PROMOTION_TAG } from '@/consts'
 import { $t } from '@/i18n'
@@ -185,9 +183,7 @@ function SpGoodsItem(props) {
   // 会员价/VIP/SVIP 区块是否展示了更低的价格（与下方 more-price 的展示条件一致）。
   // 只有它真的展示出来时主价格才让位，否则主价格（活动价优先）必须展示，
   // 不能用 memberPrice === price 判断：有会员折扣时两者必然不等，价格会整块消失。
-  const hideMemberTierPrice = isPresaleGoodsForPriceDisplay(info)
   const hasLowerMemberPrice =
-    !hideMemberTierPrice &&
     !info.activityPrice &&
     isLogin &&
     !isPurchase &&
@@ -243,22 +239,15 @@ function SpGoodsItem(props) {
         {/* 促销活动标签（含商品限购 limited_buy） */}
         {showPromotion &&
           (() => {
-            const presaleMode = info.presale?.tagType || info.presale?.presaleView?.mode
-            const showPresaleTag = Boolean(info.presaleFlag)
             const limitedBuyTags = collectLimitedBuyTagTexts(info)
             const promotionItems = (info.promotion || []).filter((item) => {
               const type = item?.tag_type || item?.marketing_type
               return type !== 'limited_buy'
             })
-            const hasPromo = showPresaleTag || limitedBuyTags.length > 0 || promotionItems.length > 0
+            const hasPromo = limitedBuyTags.length > 0 || promotionItems.length > 0
             if (!hasPromo) return null
             return (
               <View className='promotions'>
-                {showPresaleTag ? (
-                  <Text className='promotion-tag promotion-tag--presale'>
-                    {$t(getPresaleTagI18nKey(presaleMode || 'full'))}
-                  </Text>
-                ) : null}
                 {limitedBuyTags.map((text, index) => (
                   <Text className='promotion-tag' key={`limited-buy-tag__${index}`}>
                     {text}
@@ -298,7 +287,7 @@ function SpGoodsItem(props) {
 
           {!info.point && showPrice && (
             <View className='goods-price'>
-              {!hideMemberTierPrice && !info.activityPrice && isLogin && !isPurchase && (
+              {!info.activityPrice && isLogin && !isPurchase && (
                 <View className='more-price'>
                   {info.memberPrice < info.price && enMemberPrice && (
                     <View className='vip-price'>
@@ -382,7 +371,7 @@ function SpGoodsItem(props) {
               </View>
             )*/}
 
-            {showAddCart && !info.presaleFlag ? (
+            {showAddCart ? (
               <View onClick={(e) => e.stopPropagation()}>
                 <SpLogin onChange={() => onAddToCart(info)}>
                   <View className='add-cart-btn'>

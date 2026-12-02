@@ -4,7 +4,6 @@
  */
 import { pickBy, formatDateTime, isObject } from '@/utils'
 import dayjs from 'dayjs'
-import * as presale from './presale'
 
 export const TRADE_ITEM = {
   activityType: 'activity_type',
@@ -134,10 +133,7 @@ export const TRADE_ITEM = {
   invoiceAble: 'invoice_able',
   invoiceId: 'invoice_id',
   freightPointFee: ({ freight_point_fee }) => freight_point_fee / 100,
-  freightPoint: ({ freight_point }) => freight_point,
-  presale: (raw) => presale.parseOrderPresale(raw),
-  statusBadge: ({ status_badge }) => status_badge || '',
-  flowSteps: ({ flow_steps }) => flow_steps || []
+  freightPoint: ({ freight_point }) => freight_point
 }
 
 export const SHOP_INFO = {}

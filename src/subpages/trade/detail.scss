@@ -5,21 +5,21 @@
 .page-trade-detail {
   .trade-detail-scroll {
     height: 100%;
-    padding: 0 24px;
+    padding: 0 16px;
     box-sizing: border-box;
   }
 
   .block-container {
-    padding: 32px;
-    border-radius: 24px;
+    padding: 24px 16px;
+    border-radius: 16px;
     background-color: #fff;
-    margin-bottom: 20px;
+    margin-bottom: 24px;
 
     &-label {
-      font-size: 28px;
-      color: #0a0a0a;
+      font-size: 30px;
+      color: #222;
       font-weight: 600;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
 
     &-link {
@@ -100,76 +100,42 @@
   }
 
   .trade-status {
-    display: flex;
-    flex-direction: column;
-    margin: 0 -24px 20px;
-    /* 状态区不铺白底，直接落在页面灰底上（Figma 57:2519 全款预售态）
-       上留白交给「状态栏上内边距」；底部间距交给「文案下内边距」与卡片下外边距，
-       保证「流程卡 → 地址卡」与卡片之间统一 20rpx */
-    padding: 32px 0 0;
+    padding: 48px 16px;
 
-    /* 顶部状态栏 */
     .trade-status-desc {
-      order: 1;
       display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
+      justify-content: space-between;
       align-items: center;
-      padding: 16px 24px 32px;
-      background: transparent;
       &-box {
         display: flex;
         align-items: center;
-        justify-content: center;
-        gap: 12px;
       }
       &-name {
-        font-size: 26px;
+        font-size: 28px;
         text-align: center;
-        padding: 12px 24px;
+        padding: 16px 20px;
         border: 1px solid var(--color-primary);
         background-color: var(--color-primary);
         color: #fff;
-        border-radius: 32px;
+        border-radius: 40px;
         .iconfont {
-          font-size: 26px;
+          font-size: 28px;
           color: #fff;
         }
       }
     }
 
-    .self-delivery-time {
-      order: 2;
-      padding: 0 24px;
-      background: transparent;
-    }
-
     .iconfont {
-      font-size: 44px;
+      font-size: 52px;
       color: #666;
       margin-right: 10px;
     }
 
     .status-desc {
-      font-size: 32px;
-      color: #0a0a0a;
-      font-weight: 600;
-      line-height: 44px;
-    }
-
-    /* 预售待发货：状态第二行「预计 X月X日 发货」 */
-    .trade-status-ship {
-      width: 100%;
-      margin-top: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-
-      &-text {
-        font-size: 24px;
-        color: #999999;
-        line-height: 32px;
-      }
+      font-size: 40px;
+      color: #222;
+      font-weight: 500;
+      margin-left: 16px;
     }
 
     .deliver-opreator {
@@ -194,110 +160,38 @@
     }
 
     .order-cancel-time {
-      order: 3;
-      margin-top: 0;
-      padding: 0 24px 32px;
-      font-size: 24px;
-      color: #999999;
-      line-height: 32px;
+      margin-top: 10px;
+      font-size: 26px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: transparent;
-
-      &__text {
-        font-size: 24px;
-        color: #999999;
-        line-height: 32px;
-      }
 
       .at-countdown {
-        display: inline-flex;
-        align-items: center;
-        min-height: 0;
-        margin-right: 6px;
-        vertical-align: baseline;
-
-        .at-countdown__item {
-          display: inline-flex;
-          align-items: center;
-        }
-
-        .at-countdown__time-box {
-          min-width: 0;
-          font-family: inherit;
-          font-size: 24px;
-          font-style: normal;
-          font-weight: 400;
-          color: #999999;
-          line-height: 32px;
-        }
+        margin-left: 6px;
 
         .at-countdown__time {
-          font-family: inherit;
-          font-size: 24px;
-          color: #999999;
-          line-height: 32px;
+          font-family: Arial, Helvetica, sans-serif;
+          font-size: 28px;
         }
 
         .at-countdown__separator {
-          display: inline-flex;
-          align-items: center;
-          padding: 0 2px;
-          font-size: 24px;
-          color: #999999;
-          line-height: 32px;
+          font-size: 26px;
+          position: relative;
+          top: 2px;
         }
       }
-    }
-
-    /* 待付尾款：状态栏第二行「支付时间：xxx ～ xxx」 */
-    .order-pay-time {
-      order: 3;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-top: 0;
-      padding: 0 24px 24px;
-      background: transparent;
-      font-size: 24px;
-      color: #999999;
-      line-height: 32px;
-
-      &__label {
-        flex-shrink: 0;
-        color: #999999;
-      }
-
-      &__value {
-        color: #999999;
-      }
-    }
-
-    .comp-presale-flow {
-      order: 4;
-      margin: 0 24px;
     }
   }
 
   .address-info {
     display: flex;
     align-items: center;
-    padding: 40px 32px;
+    padding: 26px 24px;
     background-color: #fff;
-    border-radius: 24px;
-
-    /* 定位图标（iconfont，替代原 shouhuodizhi.png） */
-    &__pin {
-      flex-shrink: 0;
-      font-size: 60px;
-      line-height: 1;
-      color: var(--color-primary);
-    }
+    box-shadow: 0px 2px 10px 0px rgba(234, 231, 224, 1);
 
     .receiver-address {
-      margin-left: 28px;
+      margin-left: 24px;
     }
 
     .address-detail {
@@ -307,22 +201,21 @@
     }
 
     .name {
-      font-size: 28px;
-      color: #1a1d20;
-      font-weight: 600;
+      font-size: 30px;
+      color: #222;
+      font-weight: 500;
       margin-right: 20px;
     }
 
     .mobile {
       font-size: 28px;
-      color: #1a1d20;
+      color: #222;
     }
 
     .detail-address {
       font-size: 24px;
-      color: #7a808a;
-      line-height: 34px;
-      margin-top: 12px;
+      color: #222;
+      margin-top: 10px;
     }
   }
 
@@ -472,20 +365,15 @@
   }
 
   .sp-cell {
-    padding: 12px 0;
+    padding: 16px 0;
 
     &__title {
-      color: #1a1d20;
-      font-size: 28px;
-    }
-
-    &__bd {
-      font-size: 28px;
+      color: #222;
     }
 
     &__value {
-      color: #0a0a0a;
-      font-weight: 400;
+      color: #222;
+      font-weight: 600;
     }
 
     &__link {
@@ -494,14 +382,9 @@
   }
 
   .order-info {
-    .sp-cell {
-      padding: 10px 0;
-    }
-
     .sp-cell__value {
-      color: #999999;
+      color: #999;
       font-weight: normal;
-      font-size: 24px;
     }
   }
 
@@ -531,7 +414,7 @@
   }
 
   .trade-goods {
-    margin-top: 0;
+    margin-top: 24px;
 
     .trade-goods-item {
       &:not(:first-child) {
@@ -542,56 +425,6 @@
     .sp-trade-item {
       &:not(:last-child) {
         margin-bottom: 20px;
-      }
-
-      .tradeitem-hd {
-        margin-right: 24px;
-
-        .sp-image {
-          width: 160px !important;
-          height: 160px !important;
-          border-radius: 6px;
-        }
-      }
-
-      .goods-info-hd .name {
-        font-size: 24px;
-        color: #111827;
-        line-height: 40px;
-      }
-
-      .sp-price__symbol {
-        font-size: 20px;
-      }
-
-      .sp-price__int,
-      .sp-price__decimal {
-        font-size: 28px;
-        color: #111827;
-      }
-
-      .trade-presale-tag {
-        margin-top: 12px;
-        padding: 4px 10px;
-        border-radius: 8px;
-        background: var(--color-primary);
-        font-size: 20px;
-        line-height: 24px;
-      }
-
-      .goods-info-bd {
-        justify-content: flex-start;
-
-        .spec-desc,
-        .num {
-          font-size: 24px;
-          color: #7a808a;
-          line-height: 34px;
-        }
-
-        .num {
-          margin-left: 16px;
-        }
       }
     }
 
@@ -614,84 +447,35 @@
   }
 
   .trade-price-info {
-    margin-top: 24px;
-    padding-top: 24px;
-    /* prettier-ignore */
-    border-top: 1PX solid #f0f0f0;
-
-    .sp-cell {
-      padding: 10px 0;
-    }
-
-    /* 合计行加重 */
-    .trade-price-total {
-      .sp-cell__title {
-        color: #1a1d20;
-        font-weight: 600;
-      }
-
-      .sp-cell__value {
-        font-weight: 600;
-      }
-    }
-
-    /* 待付尾款：合计下方分隔线 + 定金（已付）/尾款 */
-    .trade-price-presale {
-      margin-top: 10px;
-      padding-top: 10px;
-      /* prettier-ignore */
-      border-top: 1PX solid #f0f0f0;
-    }
+    margin-top: 32px;
   }
 
   .btn-copy {
-    width: 68px;
+    width: 72px;
     height: 34px;
     background: #f5f5f5;
     border-radius: 17px;
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 400;
-    color: #666666;
+    color: #222222;
     line-height: 34px;
     text-align: center;
     display: inline-block;
-    margin-left: 12px;
+    margin-left: 10px;
   }
 
   .action-button-wrap {
-    padding: 16px 24px;
+    padding: 20px;
     display: flex;
-    align-items: center;
     justify-content: flex-end;
 
     .at-button {
-      margin: 0 0 0 16px;
-      height: 64px;
-      line-height: 62px;
-      padding: 0 32px;
-      font-size: 24px;
-      border-radius: 32px;
-      /* prettier-ignore */
-      border: 1PX solid #e5e7eb;
-      background: #fff;
-      color: #1a1d20;
-
-      &::after {
-        border: none;
-      }
+      margin: 0 0 0 20px;
 
       &.btn-active {
-        /* prettier-ignore */
-        border: 1PX solid var(--color-primary);
+        border: 1px solid var(--color-primary);
         color: #fff;
         background-color: var(--color-primary);
-      }
-
-      &.btn-disabled,
-      &.at-button--disabled {
-        color: #c0c4cc;
-        background: #f5f5f5;
-        border-color: #e5e7eb;
       }
     }
   }

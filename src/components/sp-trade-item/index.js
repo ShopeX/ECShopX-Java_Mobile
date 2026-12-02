@@ -13,7 +13,7 @@ import './index.scss'
 function SpTradeItem(props) {
   useTranslation()
   const propsPointMode = props.pointMode
-  const { info, presaleTag, onClick = () => {} } = props
+  const { info, onClick = () => {} } = props
   if (!info) return null
   const {
     pic,
@@ -63,7 +63,6 @@ function SpTradeItem(props) {
           )}
           {orderClass == 'normal' && <SpPrice value={price} pointMode={propsPointMode} />}
         </View>
-        {presaleTag ? <View className='trade-presale-tag'>{presaleTag}</View> : null}
         <View className='goods-info-bd'>
           <Text className='spec-desc'>{itemSpecDesc}</Text>
           <Text className='num'>{ti('bd6df9b9.60c735', [num])}</Text>

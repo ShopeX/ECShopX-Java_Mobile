@@ -1,202 +1,111 @@
 /**
- * 小程序充值页 — Figma 34:59（375 设计稿 ×2）
- * 小程序默认微信支付、不展示支付方式列表；H5 仍展示列表
+ * Copyright © ShopeX （http://www.shopex.cn）. All rights reserved.
+ * See LICENSE file for license details.
  */
 @import '@/style/imports.scss';
 
-.page-deposit-recharge {
-  min-height: 100vh;
-  background: #f7f8fa;
-  padding: 32px;
-  box-sizing: border-box;
+.recharge {
   /*  #ifdef  h5  */
-  padding-top: calc(#{$navigate-height-h5} + 32px);
+  padding-top: $navigate-height-h5;
   /*  #endif  */
-
-  &__hd {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 22px;
-  }
-
-  &__title {
-    font-size: 30px;
-    font-weight: 700;
-    color: #1a1a1a;
-    line-height: 1.2;
-  }
-
-  &__link {
-    font-size: 24px;
-    font-weight: 400;
-    color: #8a9099;
-    line-height: 1.2;
-  }
-
-  &__grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 22px;
-  }
-
-  &__amount {
-    width: calc((100% - 44px) / 3);
-    height: 128px;
-    box-sizing: border-box;
-    border: 2px solid #eaebee;
-    border-radius: 16px;
-    padding: 0 8px;
-    text-align: center;
-    position: relative;
-    background: #fff;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-
-    &.is-active {
-      border-color: var(--color-primary);
-      background: #f2f8ff;
-    }
-  }
-
-  &__amount-num {
-    font-size: 32px;
-    font-weight: 700;
-    color: #1a1d20;
-    line-height: 1.2;
-  }
-
-  &__gift {
-    font-size: 22px;
-    font-weight: 400;
-    color: #fa3534;
-    line-height: 1.2;
-  }
-
-  &__check {
-    position: absolute;
-    right: -1px;
-    bottom: -1px;
-    width: 32px;
-    height: 32px;
-    border-radius: 16px 0 16px 0;
-    background: var(--color-primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  &__check-icon {
-    color: #fff;
-    font-size: 18px;
-    line-height: 1;
-    font-weight: 700;
-  }
-
-  &__empty {
-    padding: 48px 0;
-    text-align: center;
-    color: #999;
+  .shopName {
+    padding: 15px 10px;
     font-size: 28px;
-  }
-
-  &__pay {
-    margin-top: 40px;
-    background: #fff;
-    border-radius: 24px;
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-
-  &__pay-divider {
-    height: 1px;
-    background: #f0f0f0;
-    margin: 0 32px;
-  }
-
-  &__pay-item {
+  .balance {
+    padding: 30px;
+    background: #fff;
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    height: 122px;
-    padding: 0 32px;
-    box-sizing: border-box;
-  }
-
-  &__pay-left {
-    display: flex;
-    align-items: center;
-    gap: 24px;
-    min-width: 0;
-  }
-
-  &__pay-icon {
-    width: 38px;
-    height: 34px;
-    flex-shrink: 0;
-  }
-
-  &__pay-icon-placeholder {
-    width: 38px;
-    height: 34px;
-    flex-shrink: 0;
-  }
-
-  &__pay-name {
-    font-size: 30px;
-    font-weight: 400;
-    color: #1a1d20;
-    line-height: 1.2;
-  }
-
-  &__radio {
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
-  }
-
-  &__agree {
-    margin-top: 40px;
-    display: flex;
-    align-items: flex-start;
-    gap: 20px;
-  }
-
-  &__checkbox {
-    width: 30px;
-    height: 30px;
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-
-  &__agree-text {
-    flex: 1;
-    font-size: 24px;
-    color: #1a1d20;
-    line-height: 1.5;
-  }
-
-  &__protocol {
-    color: #1a1d20;
-    font-weight: 500;
-    text-decoration: underline;
-  }
-
-  &__btn {
-    margin-top: 24px;
-    height: 100px;
-    border-radius: 60px;
-    background: var(--color-primary);
-    color: #fff;
-    font-size: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    &.is-disabled {
-      opacity: 0.5;
+    border-bottom: 2px solid #efefef;
+    .balanceImg {
+      width: 100px;
+      height: 100px;
+      margin-right: 30px;
     }
+    .content {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      .balancePrice {
+        font-size: 38px;
+      }
+      .balanceTip {
+        font-size: 24px;
+        color: #999;
+      }
+    }
+  }
+  .balancePro {
+    padding: 30px;
+    .price {
+      font-size: 32px;
+    }
+    .pro {
+      font-size: 24px;
+      color: #999;
+    }
+    .proText {
+      color: #5dade2;
+    }
+  }
+  .main {
+    background: #fff;
+    height: auto;
+    padding-bottom: 10px;
+    .priceList {
+      padding: 15px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      // justify-content: space-around;
+      .default {
+        width: 30%;
+        height: 60px;
+        margin: 10px 1.66%;
+        line-height: 60px;
+        text-align: center;
+        background: #efefef;
+        border-radius: 10px;
+        &.primary {
+          background: $color-brand-primary;
+          color: #fff;
+        }
+      }
+    }
+    .priceInput {
+      width: 95%;
+      margin: 15px auto 25px auto;
+      padding: 0 15px;
+      box-sizing: border-box;
+      border: 1px solid #efefef;
+      height: 65px;
+      line-height: 65px;
+      border-radius: 10px;
+    }
+    .ruleValue {
+      text-align: center;
+      margin: 10px 0;
+      .text {
+        color: #5dade2;
+        font-size: 26px;
+        margin-left: 10px;
+      }
+    }
+    .submit {
+      width: 95%;
+      height: 80px;
+      line-height: 80px;
+      margin: 20px auto 10px auto;
+      text-align: center;
+      color: #fff;
+      border-radius: 15px;
+      background: $color-brand-primary;
+    }
+  }
+  .sp-cell__bd {
+    display: flex;
+    justify-content: flex-end;
   }
 }

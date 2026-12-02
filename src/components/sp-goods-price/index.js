@@ -7,13 +7,13 @@ import { useSelector } from 'react-redux'
 import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { SpPrice, SpPoint, SpVipLabel } from '@/components'
-import { classNames, isPresaleGoodsForPriceDisplay } from '@/utils'
+import { classNames } from '@/utils'
 import { useLogin } from '@/hooks'
 import { $t } from '@/i18n'
 import './index.scss'
 
 function SpGoodsPrice(props) {
-  const { info, isPurchase = false, pointMode = false, presaleLayout = false } = props
+  const { info, isPurchase = false, pointMode = false } = props
   const { priceSetting } = useSelector((state) => state.sys)
   const { cart_page, item_page, order_page } = priceSetting
   const {
@@ -33,55 +33,6 @@ function SpGoodsPrice(props) {
     info
   // activity_price 为 null 时映射成 0，不能当有效活动价
   const hasActivityPrice = !isNaN(activityPrice) && Number(activityPrice) > 0
-
-  const hideMemberTierPrice = presaleLayout || isPresaleGoodsForPriceDisplay(info)
-
-  // 会员价 / VIP / SVIP 行（预售商品不展示）
-  const memberPrices = []
-  if (isLogin && !hideMemberTierPrice) {
-    if (enMemberPrice && memberPrice < price) {
-      memberPrices.push({ key: 'member', label: $t('d59e9e9d.8fdd6f'), type: 'member', value: memberPrice })
-    }
-    if (enSvipPrice && vipPrice > 0 && vipPrice < memberPrice && (!svipPrice || vipPrice > svipPrice)) {
-      memberPrices.push({ key: 'vip', label: 'VIP', type: 'vip', value: vipPrice })
-    }
-    if (enSvipPrice && svipPrice > 0 && svipPrice < vipPrice && svipPrice < memberPrice) {
-      memberPrices.push({ key: 'svip', label: 'SVIP', type: 'svip', value: svipPrice })
-    }
-  }
-
-  if (presaleLayout && !hasActivityPrice && !isPoint) {
-    return (
-      <View className={classNames('sp-goods-price', 'sp-goods-price--presale')}>
-        <View className='goods-price goods-price--presale'>
-          <SpPrice
-            size={44}
-            weight={500}
-            color='#333333'
-            className='sale-price'
-            value={price}
-            pointMode={pointMode}
-          />
-          {marketPrice > 0 && enMarketPrice && (
-            <SpPrice
-              className='mkt-price'
-              lineThrough
-              size={28}
-              color='#99a1af'
-              value={marketPrice}
-              pointMode={pointMode}
-            />
-          )}
-        </View>
-        {memberPrices.map((item) => (
-          <View className='member-price-row' key={item.key}>
-            <SpVipLabel content={item.label} type={item.type} />
-            <SpPrice size={28} value={item.value} pointMode={pointMode} />
-          </View>
-        ))}
-      </View>
-    )
-  }
 
   return (
     <View className={classNames('sp-goods-price')}>
@@ -104,7 +55,7 @@ function SpGoodsPrice(props) {
       {!hasActivityPrice && (
         <View>
           <View className='goods-price'>
-            {!hideMemberTierPrice && info.memberPrice < info.price && enMemberPrice && isLogin && (
+            {info.memberPrice < info.price && enMemberPrice && isLogin && (
               <View className='vip-price'>
                 <SpVipLabel content={$t('d59e9e9d.8fdd6f')} type='member' />
                 <SpPrice
@@ -116,8 +67,7 @@ function SpGoodsPrice(props) {
               </View>
             )}
 
-            {!hideMemberTierPrice &&
-              info.vipPrice > 0 &&
+            {info.vipPrice > 0 &&
               isLogin &&
               info.vipPrice < info.memberPrice &&
               (!info.svipPrice || info.vipPrice > info.svipPrice) &&
@@ -133,8 +83,7 @@ function SpGoodsPrice(props) {
                 </View>
               )}
 
-            {!hideMemberTierPrice &&
-              info.svipPrice > 0 &&
+            {info.svipPrice > 0 &&
               isLogin &&
               info.svipPrice < info.vipPrice &&
               info.svipPrice < info.memberPrice &&
@@ -158,8 +107,7 @@ function SpGoodsPrice(props) {
               </View>
             )}
             {!isPoint &&
-              (hideMemberTierPrice ||
-              info.memberPrice === info.price ||
+              (info.memberPrice === info.price ||
               info.vipPrice === info.price ||
               info.svipPrice === info.price ||
               !enMemberPrice ||
@@ -172,8 +120,7 @@ function SpGoodsPrice(props) {
                 </View>
               ))}
 
-            {(hideMemberTierPrice ||
-              info.memberPrice === info.price ||
+            {(info.memberPrice === info.price ||
               info.vipPrice === info.price ||
               info.svipPrice === info.price) &&
               marketPrice > 0 &&

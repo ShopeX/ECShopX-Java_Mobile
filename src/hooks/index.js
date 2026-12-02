@@ -24,7 +24,6 @@ import useProductRecommend, {
   resolveRecommendDistributorId
 } from './useProductRecommend'
 import useMemberBrowseTask from './useMemberBrowseTask'
-import usePaymentList from './usePaymentList'
 
 export default {}
 
@@ -49,6 +48,5 @@ export {
   normalizeRecommendItems,
   collectMainItemIds,
   resolveRecommendDistributorId,
-  useMemberBrowseTask,
-  usePaymentList
+  useMemberBrowseTask
 }

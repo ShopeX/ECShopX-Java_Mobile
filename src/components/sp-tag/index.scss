@@ -74,13 +74,6 @@ $warning-color: rgb(203, 152, 0);
     border: 1PX solid #d4003b;
   }
 
-  &--presale {
-    background-color: var(--color-primary);
-    color: #ffffff;
-    /* prettier-ignore */
-    border: 1PX solid var(--color-primary);
-  }
-
   // 禁用状态
   &--disabled {
     opacity: 0.5;
