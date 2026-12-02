@@ -6,7 +6,7 @@ import { useSelector, useDispatch } from 'react-redux'
 import Taro, { getCurrentInstance } from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { SpButton, SpLogin } from '@/components'
-import { classNames, navigateTo, showToast, isWeb } from '@/utils'
+import { classNames, navigateTo, showToast, isWeb, getDistributorId } from '@/utils'
 import { addCart } from '@/store/slices/cart'
 import { ACTIVITY_LIST, BUY_TOOL_BTNS } from '@/consts'
 import { fetchUserFavs, addUserFav, deleteUserFav } from '@/store/slices/user'
@@ -44,6 +44,7 @@ function CompGoodsBuyToolbar(props) {
     onAddCart = () => {},
     onFastBuy = () => {},
     info,
+    selectedSku = null,
     onChange = () => {},
     onSubscribe = () => {}
   } = props
@@ -51,6 +52,9 @@ function CompGoodsBuyToolbar(props) {
   const { favs = [] } = useSelector((state) => state.user)
   const $instance = getCurrentInstance() || {}
   const dispatch = useDispatch()
+  const currentSku = !info?.nospec ? selectedSku : null
+  const stock = currentSku ? currentSku.store : info?.store
+  const noticeItemId = currentSku ? currentSku.itemId : info?.itemId
   const btns = []
 
   if (!info) {
@@ -69,11 +73,11 @@ function CompGoodsBuyToolbar(props) {
       btns.push(BUY_TOOL_BTNS().ONLY_SHOW)
       return
     }
-    if (info.store == 0) {
+    if (stock <= 0) {
       // H5：与 Web 一致展示无货；小程序保留到货通知订阅
       if (isWeb) {
         btns.push(BUY_TOOL_BTNS().NO_STORE)
-      } else if (info.subscribe) {
+      } else if (!currentSku && info.subscribe) {
         btns.push(BUY_TOOL_BTNS().SUBSCRIBE)
       } else {
         btns.push(BUY_TOOL_BTNS().NOTICE)
@@ -122,14 +126,21 @@ function CompGoodsBuyToolbar(props) {
     console.log('onChangeLogin:', key)
     if (key == 'notice') {
       const { subscribe } = info
-      if (subscribe) return false
+      if (!currentSku && subscribe) return false
 
       if (isWeb) {
         showToast($t('21544271.a793a0'))
         return
       }
 
-      await api.user.subscribeGoods(info.itemId, { distributor_id: dtid })
+      const shopId = dtid || info.distributorId || getDistributorId()
+      if (currentSku) {
+        const { user_id: subscribed } = await api.user.isSubscribeGoods(noticeItemId, {
+          distributor_id: shopId
+        })
+        if (subscribed) return false
+      }
+      await api.user.subscribeGoods(noticeItemId, { distributor_id: shopId })
       const { template_id } = await api.user.newWxaMsgTmpl({
         temp_name: 'yykweishop',
         source_type: 'goods'
