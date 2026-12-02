@@ -56,6 +56,7 @@ import {
   buildPresaleBannerText
 } from '@/utils'
 import { saveBrowseItem } from '@/utils/browseHistory'
+import { selectProductSku } from '@/utils/sku-selection'
 import { fetchUserFavs, updateChooseAddress } from '@/store/slices/user'
 
 import doc from '@/doc'
@@ -362,11 +363,18 @@ function EspierDetail(props) {
         !apiPresaleSubscribe &&
         draft.info?.presaleSubscribe &&
         String(draft.info?.itemId) === String(data?.itemId)
+      const previousSku =
+        String(draft.info?.itemId) === String(data?.itemId) &&
+        String(draft.info?.distributorId) === String(data?.distributorId)
+          ? draft.curItem
+          : null
       draft.info = {
         ...data,
         subscribe,
         presaleSubscribe: apiPresaleSubscribe || keepLocalPresaleSubscribe
       }
+      draft.curItem = selectProductSku(draft.info, previousSku)
+      draft.skuText = draft.curItem?.specItem?.map((spec) => spec.specName).join(' ') || ''
       draft.rawDetail = itemDetail
       draft.play = data.video ? true : false // 辉绮需求
       draft.promotionActivity = data.promotionActivity
@@ -699,6 +707,7 @@ function EspierDetail(props) {
         info && (
           <CompBuytoolbar
             info={info}
+            selectedSku={curItem}
             presaleView={presaleView}
             distributorId={resolveDistributorId()}
             onChange={onChangeToolBar}
@@ -1125,6 +1134,7 @@ function EspierDetail(props) {
         open={skuPanelOpen}
         type={selectType}
         info={recommendSkuInfo || info}
+        selectedSku={recommendSkuInfo ? null : curItem}
         onClose={() => {
           setState((draft) => {
             draft.skuPanelOpen = false
@@ -1133,6 +1143,7 @@ function EspierDetail(props) {
         }}
         refreshs={false}
         onChange={(skuText, curItem) => {
+          if (recommendSkuInfo) return
           setState((draft) => {
             draft.skuText = skuText
             draft.curItem = curItem
