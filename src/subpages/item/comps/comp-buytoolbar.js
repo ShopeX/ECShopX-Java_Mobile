@@ -21,12 +21,15 @@ function CompGoodsBuyToolbar(props) {
     onAddCart = () => {},
     onFastBuy = () => {},
     info,
+    selectedSku = null,
     presaleView = null,
     distributorId = null,
     onChange = () => {},
     onSubscribe = () => {}
   } = props
   const activePresaleView = presaleView || info?.presaleView
+  const currentSku = !info?.nospec ? selectedSku : null
+  const stock = currentSku ? currentSku.store : info?.store
   const { cartCount = 0 } = useSelector((state) => state.cart)
   const { favs = [] } = useSelector((state) => state.user)
   const $instance = getCurrentInstance() || {}
@@ -70,7 +73,7 @@ function CompGoodsBuyToolbar(props) {
 
     if (isPresaleGoods) {
       const presaleBtns = BUY_TOOL_BTNS()
-      if (info.store == 0) {
+      if (stock <= 0) {
         btns.push(presaleBtns.PRESALE_NO_STORE)
         return
       }
@@ -99,11 +102,11 @@ function CompGoodsBuyToolbar(props) {
       return
     }
 
-    if (info.store == 0) {
+    if (stock <= 0) {
       // H5：与 Web 一致展示无货；小程序保留到货通知订阅
       if (isWeb) {
         btns.push(BUY_TOOL_BTNS().NO_STORE)
-      } else if (info.subscribe) {
+      } else if (!currentSku && info.subscribe) {
         btns.push(BUY_TOOL_BTNS().SUBSCRIBE)
       } else {
         btns.push(BUY_TOOL_BTNS().NOTICE)

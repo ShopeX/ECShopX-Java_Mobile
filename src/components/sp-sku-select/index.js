@@ -23,6 +23,7 @@ import {
   isWeb,
   isWeixin
 } from '@/utils'
+import { selectProductSku } from '@/utils/sku-selection'
 import { useTranslation, $t, ti } from '@/i18n'
 import './index.scss'
 
@@ -68,6 +69,7 @@ function SpSkuSelect(props) {
     hideInputNumber = false,
     // 底部按钮区设计高度（rpx，不含安全距离），与商详底栏 160 保持一致
     footerHeight = 160,
+    selectedSku = null,
     onSubscribe = () => {}
   } = props
   useTranslation()
@@ -138,7 +140,7 @@ function SpSkuSelect(props) {
   // }, [open])
 
   const init = () => {
-    const { skuList, specItems, curItem } = info
+    const { skuList, specItems } = info
     console.log('skuList:', skuList)
     console.log('specItems:', specItems)
     skuDictRef.current = {}
@@ -146,21 +148,9 @@ function SpSkuSelect(props) {
       const key = item.specItem.map((spec) => spec.specId).join('_')
       skuDictRef.current[key] = item
     })
-    // 优先使用上一次已选择的规格，避免重新打开后回退到默认规格
-    const matchedSelectedSpecItem = curItem?.itemId
-      ? specItems.find((item) => `${item.itemId}` === `${curItem.itemId}`)
-      : null
-    // 默认选中有库存并且前端可销售的sku
-    let defaultSpecItem = specItems.find(
-      (item) => item.store > 0 && ['onsale'].includes(item.approveStatus)
-    )
-    // 如果都没有库存，默认选择第一个可销售的规格
-    if (!defaultSpecItem) {
-      defaultSpecItem = specItems.find((item) => ['onsale'].includes(item.approveStatus))
-    }
+    const targetSpecItem = selectProductSku(info, selectedSku)
 
     let selection = Array(skuList.length).fill(null)
-    const targetSpecItem = matchedSelectedSpecItem || defaultSpecItem
     if (targetSpecItem) {
       selection = targetSpecItem.specItem.map((item) => item.specId)
     }
