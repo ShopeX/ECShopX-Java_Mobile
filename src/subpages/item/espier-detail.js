@@ -57,7 +57,6 @@ import {
 } from '@/utils'
 import { selectProductSku } from '@/utils/sku-selection'
 import { saveBrowseItem } from '@/utils/browseHistory'
-import { selectProductSku } from '@/utils/sku-selection'
 import { fetchUserFavs, updateChooseAddress } from '@/store/slices/user'
 
 import doc from '@/doc'
