@@ -132,7 +132,7 @@ test('marketing, display-only and exchange rules remain in control', () => {
   assert.match(buttons({ ...info, activityType: 'seckill', activityInfo: { status: 'in_the_notice' } }, current), /91cdd6e0\.689272/)
   assert.match(buttons({ ...info, activityType: 'group', activityInfo: { show_status: 'online' } }, current), /4d1e9bfe\.ccb0dd/)
   assert.match(buttons({ ...info, approveStatus: 'only_show' }, current), /91cdd6e0\.820df2/)
-  assert.match(buttons(info, current, true, {}, { card_id: 1 }), /4d1e9bfe\.525bb2/)
+  assert.match(buttons(info, current, true, {}, { card_id: 1 }), /EX_CHANGE/)
 })
 
 test('arrival notice checks/subscribes the selected SKU at the route shop while favorite identity stays the product', async () => {
