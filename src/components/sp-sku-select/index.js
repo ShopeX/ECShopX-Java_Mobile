@@ -24,6 +24,7 @@ import {
   isWeixin
 } from '@/utils'
 import { useTranslation, $t, ti } from '@/i18n'
+import { selectProductSku } from '@/utils/sku-selection'
 import './index.scss'
 
 // 数据类型
@@ -60,6 +61,7 @@ const getSkuBtnStyle = () => ({
 function SpSkuSelect(props) {
   const {
     info,
+    selectedSku = null,
     open = false,
     onClose = () => {},
     onChange = () => {},
@@ -102,7 +104,7 @@ function SpSkuSelect(props) {
     setState((draft) => {
       draft.subscribed = !!info?.subscribe
     })
-  }, [info])
+  }, [info, open])
 
   // 小程序：无库存 SKU 查询是否已订阅到货通知
   useEffect(() => {
@@ -146,21 +148,9 @@ function SpSkuSelect(props) {
       const key = item.specItem.map((spec) => spec.specId).join('_')
       skuDictRef.current[key] = item
     })
-    // 优先使用上一次已选择的规格，避免重新打开后回退到默认规格
-    const matchedSelectedSpecItem = curItem?.itemId
-      ? specItems.find((item) => `${item.itemId}` === `${curItem.itemId}`)
-      : null
-    // 默认选中有库存并且前端可销售的sku
-    let defaultSpecItem = specItems.find(
-      (item) => item.store > 0 && ['onsale'].includes(item.approveStatus)
-    )
-    // 如果都没有库存，默认选择第一个可销售的规格
-    if (!defaultSpecItem) {
-      defaultSpecItem = specItems.find((item) => ['onsale'].includes(item.approveStatus))
-    }
-
+    // 与 PDP 共享默认规格规则，保留用户已选择的在售规格。
+    const targetSpecItem = selectProductSku(info, selectedSku || curItem)
     let selection = Array(skuList.length).fill(null)
-    const targetSpecItem = matchedSelectedSpecItem || defaultSpecItem
     if (targetSpecItem) {
       selection = targetSpecItem.specItem.map((item) => item.specId)
     }

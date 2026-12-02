@@ -21,6 +21,7 @@ function CompGoodsBuyToolbar(props) {
     onAddCart = () => {},
     onFastBuy = () => {},
     info,
+    selectedSku = null,
     presaleView = null,
     distributorId = null,
     onChange = () => {},
@@ -41,6 +42,9 @@ function CompGoodsBuyToolbar(props) {
     }
     return getDistributorId()
   }
+  const currentSku = !info?.nospec ? selectedSku : null
+  const stock = currentSku ? currentSku.store : info?.store
+  const noticeItemId = currentSku ? currentSku.itemId : info?.itemId
   const btns = []
 
   if (!info) {
@@ -70,7 +74,7 @@ function CompGoodsBuyToolbar(props) {
 
     if (isPresaleGoods) {
       const presaleBtns = BUY_TOOL_BTNS()
-      if (info.store == 0) {
+      if (stock <= 0) {
         btns.push(presaleBtns.PRESALE_NO_STORE)
         return
       }
@@ -99,11 +103,11 @@ function CompGoodsBuyToolbar(props) {
       return
     }
 
-    if (info.store == 0) {
+    if (stock <= 0) {
       // H5：与 Web 一致展示无货；小程序保留到货通知订阅
       if (isWeb) {
         btns.push(BUY_TOOL_BTNS().NO_STORE)
-      } else if (info.subscribe) {
+      } else if (!currentSku && info.subscribe) {
         btns.push(BUY_TOOL_BTNS().SUBSCRIBE)
       } else {
         btns.push(BUY_TOOL_BTNS().NOTICE)
@@ -203,14 +207,20 @@ function CompGoodsBuyToolbar(props) {
       }
     } else if (key == 'notice') {
       const { subscribe } = info
-      if (subscribe) return false
+      if (!currentSku && subscribe) return false
 
       if (isWeb) {
         showToast($t('21544271.a793a0'))
         return
       }
 
-      await api.user.subscribeGoods(info.itemId, {
+      if (currentSku) {
+        const { user_id: subscribed } = await api.user.isSubscribeGoods(noticeItemId, {
+          distributor_id: subscribeDistributorId
+        })
+        if (subscribed) return false
+      }
+      await api.user.subscribeGoods(noticeItemId, {
         distributor_id: subscribeDistributorId
       })
       const { template_id } = await api.user.newWxaMsgTmpl({
