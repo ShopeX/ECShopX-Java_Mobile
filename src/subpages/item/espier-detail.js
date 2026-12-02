@@ -318,6 +318,8 @@ function EspierDetail(props) {
     // setNavigationBarTitle(data.itemName)
 
     console.log(ACTIVITY_LIST()[data.activityType], data)
+    const imgs = Array.isArray(data?.imgs) ? data.imgs : []
+    const firstHeight = await getImageDisplayHeight(imgs[0])
     if (ACTIVITY_LIST()[data.activityType]) {
       Taro.setNavigationBarColor({
         frontColor: '#ffffff',
@@ -342,23 +344,28 @@ function EspierDetail(props) {
       draft.skuText = draft.curItem?.specItem?.map((spec) => spec.specName).join(' ') || ''
       draft.play = data.video ? true : false // 辉绮需求
       draft.promotionActivity = data.promotionActivity
-      // 初始化图片高度数组，使用默认高度
-      draft.imgHeightList = new Array(data?.imgs?.length).fill(draft.defaultImageHeight)
+      // 首屏用第一张图的真实高度，避免先渲染默认高度再跳变
+      draft.imgHeightList = new Array(imgs.length).fill(firstHeight)
     })
 
     // 进入详情页算一次浏览，写入本地浏览记录（最多 10 条）
     saveBrowseItem({ ...data, distributorId: data.distributorId ?? dtid })
 
-    // 异步计算图片真实高度，不阻塞页面渲染
-    getMultipleImageInfo(data.imgs)
-      .then((heights) => {
-        setState((draft) => {
-          draft.imgHeightList = heights
+    if (imgs.length > 1) {
+      getMultipleImageInfo(imgs)
+        .then((heights) => {
+          setState((draft) => {
+            const current = draft.curImgIdx || 0
+            if (draft.imgHeightList[current]) {
+              heights[current] = draft.imgHeightList[current]
+            }
+            draft.imgHeightList = heights
+          })
         })
-      })
-      .catch((error) => {
-        console.log('计算图片高度失败，使用默认高度:', error)
-      })
+        .catch((error) => {
+          console.log('计算图片高度失败，使用默认高度:', error)
+        })
+    }
 
     if (isAPP() && userInfo) {
       try {
@@ -380,32 +387,34 @@ function EspierDetail(props) {
 
     getRecommendList(data)
   }
-  const getMultipleImageInfo = async (imageUrls = []) => {
-    let windowWidth = defaultImageHeight
+  const getWindowWidth = () => {
     try {
       const sys = Taro.getSystemInfoSync()
-      if (sys && sys.windowWidth) windowWidth = sys.windowWidth
+      if (sys && sys.windowWidth) return sys.windowWidth
     } catch (e) {
       console.log('获取系统信息失败，使用默认宽度:', e)
     }
-
-    const promises = imageUrls.map(async (url) => {
-      try {
-        const imageInfo = await Taro.getImageInfo({ src: url })
-        const imgWidth = Number(imageInfo?.width) || 0
-        const imgHeight = Number(imageInfo?.height) || 0
-        if (imgWidth > 0 && imgHeight > 0) {
-          return Math.round((windowWidth * imgHeight) / imgWidth)
-        }
-        return Math.round(windowWidth)
-      } catch (error) {
-        console.log('获取图片信息失败:', url, error)
-        return Math.round(windowWidth)
-      }
-    })
-
-    return Promise.all(promises)
+    return defaultImageHeight
   }
+
+  const getImageDisplayHeight = async (url) => {
+    const windowWidth = getWindowWidth()
+    if (!url) return Math.round(windowWidth)
+    try {
+      const imageInfo = await Taro.getImageInfo({ src: url })
+      const imgWidth = Number(imageInfo?.width) || 0
+      const imgHeight = Number(imageInfo?.height) || 0
+      if (imgWidth > 0 && imgHeight > 0) {
+        return Math.round((windowWidth * imgHeight) / imgWidth)
+      }
+    } catch (error) {
+      console.log('获取图片信息失败:', url, error)
+    }
+    return Math.round(windowWidth)
+  }
+
+  const getMultipleImageInfo = (imageUrls = []) =>
+    Promise.all(imageUrls.map((url) => getImageDisplayHeight(url)))
 
   const getRecommendList = async (goodsInfo) => {
     const mainId = Number(goodsInfo?.itemId || goodsInfo?.item_id || 0)
