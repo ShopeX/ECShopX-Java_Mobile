@@ -1,0 +1,141 @@
+/**
+ * 余额查询 — Figma 29:33 / 29:4（375 设计稿 ×2）
+ * 「退余额」按产品约定不做
+ */
+.page-deposit-balance {
+  min-height: 100vh;
+  background: #f7f8fa;
+  padding: 32px;
+  box-sizing: border-box;
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding: 32px;
+    border-radius: 24px;
+    background: linear-gradient(90deg, rgba(var(--color-rgb), 0.8) 0%, var(--color-primary) 100%);
+    box-shadow: 0 16px 16px rgba(var(--color-rgb), 0.13);
+    box-sizing: border-box;
+  }
+
+  &__upper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__label {
+    font-size: 26px;
+    font-weight: 500;
+    color: #fff;
+    line-height: 1.2;
+  }
+
+  &__amount {
+    font-size: 72px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.1;
+  }
+
+  &__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  &__recharge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 66px;
+    padding: 0 48px;
+    background: #fff;
+    border-radius: 200px;
+    box-sizing: border-box;
+  }
+
+  &__recharge-txt {
+    font-size: 30px;
+    font-weight: 400;
+    color: var(--color-primary);
+    line-height: 1;
+  }
+
+  &__month {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px;
+    background: #fff;
+    border-radius: 16px;
+    box-sizing: border-box;
+  }
+
+  &__month-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__month-label {
+    font-size: 26px;
+    font-weight: 400;
+    color: #626875;
+    line-height: 1.2;
+  }
+
+  &__month-value {
+    font-size: 32px;
+    font-weight: 700;
+    color: #1a1d20;
+    line-height: 38px;
+  }
+
+  &__month-link {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  &__month-link-txt,
+  &__month-link-arrow {
+    font-size: 24px;
+    font-weight: 400;
+    color: var(--color-primary);
+    line-height: 1.2;
+  }
+
+  &__desc {
+    margin-top: 24px;
+    padding: 32px;
+    background: #fff;
+    border-radius: 24px;
+    box-sizing: border-box;
+  }
+
+  &__desc-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: #1a1d20;
+    margin-bottom: 24px;
+    line-height: 1.2;
+  }
+
+  &__desc-body {
+    font-size: 22px;
+    color: #626875;
+    line-height: 1.4;
+  }
+}

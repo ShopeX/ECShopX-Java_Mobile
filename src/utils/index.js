@@ -1070,3 +1070,5 @@ export * from './videoPoster'
 export { truncateDisplayName } from './truncate-display-name'
 
 export { getCurrencySymbol, transformTextByPoint, getDtidIdUrl } from './helper'
+
+export * from './productPresale'

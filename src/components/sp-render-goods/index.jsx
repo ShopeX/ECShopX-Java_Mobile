@@ -9,7 +9,14 @@ import api from '@/api'
 import S from '@/spx'
 
 import { $t, ti, useTranslation } from '@/i18n'
-import { isObject, classNames, showToast, VERSION_PLATFORM, VERSION_IN_PURCHASE } from '@/utils'
+import {
+  isObject,
+  classNames,
+  showToast,
+  VERSION_PLATFORM,
+  VERSION_IN_PURCHASE,
+  isPresaleGoodsForPriceDisplay
+} from '@/utils'
 import { PROMOTION_TAG } from '@/consts'
 
 import './index.scss'
@@ -104,6 +111,7 @@ function SpGoodsCard(props) {
   if (!info) {
     return null
   }
+  const hideMemberTierPrice = isPresaleGoodsForPriceDisplay(info)
 
   const isFaved = favs.findIndex((item) => item.item_id == info.itemId) > -1
   const isShowStore =
@@ -173,7 +181,7 @@ function SpGoodsCard(props) {
                   ></SpPrice>
                 )}
               </View>
-              {!info.activityPrice && (
+              {!hideMemberTierPrice && !info.activityPrice && (
                 <View className='more-price'>
                   {info.memberPrice < info.price && enMemberPrice && (
                     <View className='vip-price'>
@@ -218,7 +226,7 @@ function SpGoodsCard(props) {
               </View>
             )}
 
-            {showAddCart && (
+            {showAddCart && !info.presaleFlag && (
               <View onClick={(e) => onChangeToolBar(e)}>
                 <Text className='iconfont icon-gouwuche2' />
               </View>

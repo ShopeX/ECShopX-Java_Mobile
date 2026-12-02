@@ -5,7 +5,7 @@ import SpTag from '@/components/sp-tag/index'
 import Taro from '@tarojs/taro'
 import qs from 'qs'
 import { $t, useTranslation } from '@/i18n'
-import { classNames, styleNames } from '@/utils'
+import { classNames, styleNames, getPresaleTagI18nKey } from '@/utils'
 
 import './compact-card.scss'
 
@@ -51,6 +51,10 @@ function SpGoodsCompactCard(props) {
     return null
   }
   const finalPrice = info.activityPrice || info.price
+  const presaleView = info.presale?.presaleView
+  const showPresale = Boolean(info.presaleFlag || presaleView?.isPresale)
+  const presaleMode = info.presale?.tagType || presaleView?.mode || 'full'
+  const presaleTag = $t(getPresaleTagI18nKey(presaleMode))
 
   return (
     <View
@@ -98,6 +102,9 @@ function SpGoodsCompactCard(props) {
             {info.itemName}
           </View>
           <View id={`${props.id}-tag-wrapper`} className='tag-wrapper flex align-center'>
+            {showPresale ? (
+              <SpTag className='tag-wrapper__tag' label={presaleTag} type='presale' />
+            ) : null}
             {info?.promotion?.map((tag, index) => (
               <SpTag
                 className='tag-wrapper__tag'
@@ -118,6 +125,12 @@ function SpGoodsCompactCard(props) {
         </View>
 
         <View className='sp-goods-compact-card__price'>
+          {showPresale && presaleView?.mode === 'deposit' && presaleView.depositAmountCents > 0 ? (
+            <View className='presale-deposit-line'>
+              <Text className='presale-deposit-line__label'>{$t('c10653e1.a00113')}</Text>
+              <SpPrice size={24} unit='cent' value={presaleView.depositAmountCents} weight={600} />
+            </View>
+          ) : null}
           <View className='price-wrapper'>
             {showPrice ? (
               <>

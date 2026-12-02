@@ -79,6 +79,31 @@
     flex-wrap: wrap;
     padding-bottom: 10px;
   }
+  /* 预售标记（结算页商品行） */
+  .goods-presale-tag {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 12px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-size: 20px;
+    line-height: 24px;
+  }
+  /* 定金行（结算页商品行） */
+  .goods-presale-deposit {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 24px;
+    line-height: 32px;
+
+    &__label {
+      color: #999999;
+    }
+  }
   .goods-type {
     /* prettier-ignore */
     border: 1PX solid var(--color-primary);

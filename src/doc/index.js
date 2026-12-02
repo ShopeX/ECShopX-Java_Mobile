@@ -14,6 +14,7 @@ import * as trade from './trade'
 import * as purchase from './purchase'
 import * as wgt from './wgt'
 import * as cases from './case'
+import * as presale from './presale'
 
 export default {
   shop,
@@ -27,5 +28,6 @@ export default {
   trade,
   purchase,
   wgt,
-  case: cases
+  case: cases,
+  presale
 }

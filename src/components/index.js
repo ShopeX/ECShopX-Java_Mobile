@@ -60,6 +60,7 @@ import SpChat from './sp-chat'
 import SpGoodsPrice from './sp-goods-price'
 import SpRecommendItem from './sp-recommend-item'
 import SpCashier from './sp-cashier'
+import SpPayMethodList from './sp-pay-method-list'
 import SpUpload from './sp-upload'
 import SpPicker from './sp-picker'
 import SpNumberKeyBoard from './sp-numberkeyboard'
@@ -142,6 +143,7 @@ export {
   SpGoodsPrice,
   SpRecommendItem,
   SpCashier,
+  SpPayMethodList,
   SpUpload,
   SpPicker,
   SpNumberKeyBoard,

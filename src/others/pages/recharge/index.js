@@ -2,378 +2,388 @@
  * Copyright © ShopeX （http://www.shopex.cn）. All rights reserved.
  * See LICENSE file for license details.
  */
-import React, { Component } from 'react'
-import Taro from '@tarojs/taro'
-import { View, Text, Input } from '@tarojs/components'
-import { SpCell, SpImage, SpCashier, SpPage } from '@/components'
-import { connect } from 'react-redux'
-import S from '@/spx'
-import { classNames } from '@/utils'
-import { $t, ti } from '@/i18n'
+import React, { useEffect } from 'react'
+import Taro, { useDidShow } from '@tarojs/taro'
+import { View, Text } from '@tarojs/components'
+import { useImmer } from 'use-immer'
+import { SpPage, SpImage } from '@/components'
+import { classNames, isWeixin, isWeb, getDistributorId, pickBy } from '@/utils'
+import { useTranslation, $t, ti } from '@/i18n'
+import { usePayment } from '@/hooks'
 import api from '@/api'
-import configStore from '@/store'
-import { updateUserInfo } from '@/store/slices/user'
+import doc from '@/doc'
+import getPaymentList from '@/utils/payment'
 import './index.scss'
 
-const { store } = configStore()
+// 走 APP_IMAGE_CDN（已上传 OSS），不放本地
+const ICON_WECHAT = 'pay-wechat.png'
+const ICON_ALIPAY = 'pay-alipay.png'
+const ICON_RADIO_ON = 'radio-checked.png'
+const ICON_RADIO_OFF = 'radio-unchecked.png'
 
-@connect(({ user, colors, sys }) => ({
-  address: user.address,
-  colors: colors.current,
-  pointName: sys.pointName
-}))
-// @withLogin()
-export default class Recharge extends Component {
-  constructor(props) {
-    super(props)
-    /**
-     * @description: state字段说明
-     * @param {
-     *  active: '选择下标',
-     *  value: '充值金额',
-     *  amounts: '可选择充值金额列表',
-     *  currentShop: '当前店铺',
-     *  ruleValue: '额外赠送说明',
-     *  deposit: '剩余金额',
-     *  recharge_rule_id: '规则ID'
-     * }
-     */
-    this.state = {
-      active: '',
-      value: '',
-      amounts: [],
-      currentShop: {},
-      ruleValue: '',
-      deposit: 0,
-      recharge_rule_id: '',
-      payType: '',
-      payChannel: '',
-      paymentName: '',
-      isPaymentOpend: false
+const initialState = {
+  enabled: true,
+  amounts: [],
+  active: 0,
+  agreed: false,
+  protocolContent: '',
+  payList: [],
+  payType: '',
+  payChannel: '',
+  paying: false,
+  noDenom: false
+}
+
+const isWxPayItem = (item) => {
+  const code = `${item?.pay_type_code || item?.paymentCode || ''}`.toLowerCase()
+  const channel = `${item?.pay_channel || item?.paymentChannel || ''}`.toLowerCase()
+  return code.includes('wx') || channel.includes('wx')
+}
+
+const isAlipayItem = (item) => {
+  const code = `${item?.pay_type_code || item?.paymentCode || ''}`.toLowerCase()
+  const channel = `${item?.pay_channel || item?.paymentChannel || ''}`.toLowerCase()
+  return code.includes('alipay') || channel.includes('alipay')
+}
+
+const resolvePayIcon = (item) => {
+  if (isAlipayItem(item)) return ICON_ALIPAY
+  if (isWxPayItem(item)) return ICON_WECHAT
+  return ''
+}
+
+function RechargeIndex() {
+  useTranslation()
+  const { cashierPayment } = usePayment()
+  const [state, setState] = useImmer(initialState)
+  const {
+    enabled,
+    amounts,
+    active,
+    agreed,
+    protocolContent,
+    payList,
+    payType,
+    payChannel,
+    paying,
+    noDenom
+  } = state
+
+  const selected = amounts[active]
+  // 小程序稿：不展示支付列表，默认微信支付；H5 展示列表可选
+  const showPayList = isWeb && payList.length > 0
+
+  useEffect(() => {
+    Taro.setNavigationBarTitle({ title: $t('ecx9887.recharge') })
+  }, [])
+
+  useDidShow(() => {
+    fetchPage()
+  })
+
+  const fetchPage = async () => {
+    try {
+      const [rulesRes, agreementRes] = await Promise.all([
+        api.member.getRechargeNumber(),
+        api.member.depositPayRule().catch(() => ({}))
+      ])
+      const enabledFlag = rulesRes?.enabled !== false
+      const list = (rulesRes?.list || []).filter(Boolean)
+      if (!enabledFlag) {
+        Taro.showToast({ title: $t('ecx9887.not_open'), icon: 'none' })
+      }
+      setState((draft) => {
+        draft.enabled = enabledFlag
+        draft.amounts = list
+        draft.active = 0
+        draft.noDenom = !enabledFlag || list.length === 0
+        // 协议正文：兼容 protocol_content / content / agreement
+        draft.protocolContent =
+          agreementRes?.protocol_content ||
+          agreementRes?.content ||
+          agreementRes?.agreement ||
+          agreementRes?.protocol ||
+          ''
+        // 协议为空：不展示勾选，视为可充值（F-034）
+        draft.agreed = !draft.protocolContent
+      })
+      await fetchPayMethods()
+    } catch (e) {
+      setState((draft) => {
+        draft.noDenom = true
+        draft.amounts = []
+      })
     }
   }
 
-  componentDidMount() {
-    this.getMemberInfo()
-    // 获取充值金额列表
-    api.member.getRechargeNumber().then((res) => {
-      const amounts = res.list
-      amounts.push({
-        money: $t('ff4d1549.9cf285')
-      })
-      this.setState({
-        amounts
-      })
-    })
-  }
+  const fetchPayMethods = async () => {
+    try {
+      const distributor_id = getDistributorId() || 0
+      // 与 SpCashier / 结算页一致：走 getPaymentList（H5=platform:h5，会带支付宝）
+      // 不要再用 order_type=deposit_recharge 二次覆盖，否则常把 alipay 冲掉
+      const { list } = await getPaymentList(distributor_id)
+      const mapped = pickBy(list || [], doc.payment.PAYMENT_ITEM)
+      const finalList = mapped.filter(
+        (item) =>
+          !['deposit', 'point', 'offline_pay'].includes(item.paymentCode) &&
+          !['deposit', 'point', 'offline_pay'].includes(item.paymentChannel)
+      )
 
-  componentDidShow() {
-    this.setStore()
-  }
+      // 小程序默认微信支付；H5 取列表第一项
+      let defaultItem = finalList[0]
+      if (isWeixin) {
+        defaultItem = finalList.find(isWxPayItem) || {
+          paymentCode: 'wxpay',
+          paymentChannel: 'wx_lite',
+          paymentName: '微信支付'
+        }
+      }
 
-  // 获取会员详情
-  getMemberInfo() {
-    api.member.memberInfo().then((res) => {
-      store.dispatch(updateUserInfo(res))
-      this.setState({
-        deposit: res.deposit
-      })
-    })
-  }
-  // 设置门店
-  setStore = (isChange = false) => {
-    const store = Taro.getStorageSync('curStore')
-    if (store && !isChange) {
-      this.setState({
-        currentShop: {
-          name: store.name || store.store_name,
-          shop_id: store.shop_id,
-          store_name: store.store_name,
-          poiid: store.poiid
+      setState((draft) => {
+        draft.payList = finalList
+        if (defaultItem) {
+          draft.payType = defaultItem.paymentCode
+          draft.payChannel = defaultItem.paymentChannel || defaultItem.paymentCode
         }
       })
-    } else {
-      // Taro.navigateTo({ url: '/pages/store/list' })
-    }
-  }
-
-  // 选择金额
-  handleClickItem = (index, value) => {
-    const { amounts } = this.state
-    let setValue = ''
-    let ruleValue = ''
-    let rule_id = ''
-    // 判断是否点击其他金额
-    if (index !== amounts.length - 1) {
-      const sendType = value.ruleType === 'money' ? $t('ff4d1549.c16655') : this.props.pointName
-      setValue = value.money
-      rule_id = value.id
-      ruleValue =
-        value.ruleType && value.ruleData > 0
-          ? ti('ff4d1549.d186a5', [value.money, value.ruleData, sendType])
-          : ''
-    }
-    this.setState({
-      active: index,
-      value: setValue,
-      ruleValue,
-      recharge_rule_id: rule_id
-    })
-  }
-
-  // 输入其他金额
-  handleQuantityChange = ({ detail }) => {
-    const { value } = detail
-    this.setState({
-      value
-    })
-    return value
-  }
-
-  // 支付
-  recharge = () => {
-    if (!S.getAuthToken()) {
-      return S?.toast($t('10293ac1.8d2433'))
-    }
-    // const userInfo = Taro.getStorageSync('userinfo')
-    const { recharge_rule_id, currentShop, value, payType } = this.state
-    const { poiid = '', shop_id = '', store_name = '' } = currentShop
-    // 判断充值金额
-    if (!value) {
-      Taro.showToast({
-        title: $t('ff4d1549.af34a3'),
-        icon: 'none'
-      })
-      return false
-    }
-    // 请求参数
-    const param = {
-      poiid,
-      shop_id,
-      shop_name: store_name,
-      recharge_rule_id,
-      total_fee: Number(value) * 100,
-      user_card_code: '',
-      body: `${store_name}充值`,
-      detail: '充值',
-      pay_type: payType
-    }
-    // 请求
-    Taro.showLoading({
-      title: $t('ff4d1549.2f9e1f'),
-      mask: true
-    })
-    api.member
-      .rehcargePay(param)
-      .then((res) => {
-        Taro.hideLoading()
-        if (Taro.getEnv() === 'WEAPP') {
-          this.weappPay(res)
-        } else {
-          this.h5Pay('测试')
+    } catch (e) {
+      setState((draft) => {
+        draft.payList = []
+        if (isWeixin) {
+          draft.payType = 'wxpay'
+          draft.payChannel = 'wx_lite'
         }
       })
-      .catch(() => {
-        Taro.hideLoading()
-      })
+    }
   }
 
-  // 微信支付
-  weappPay = (param) => {
-    Taro.requestPayment({
-      timeStamp: param.timeStamp,
-      nonceStr: param.nonceStr,
-      package: param.package,
-      signType: param.signType,
-      paySign: param.paySign,
-      success: () => {
-        Taro.showModal({
-          content: $t('16726e8e.eb5dc9'),
-          showCancel: false,
-          success: (res) => {
-            if (res.confirm) {
-              this.getMemberInfo()
+  const giftText = (item) => {
+    if (!item || item.ruleType === 'none' || !item.ruleData) return ''
+    if (item.ruleType === 'money') return ti('ecx9887.gift_money', [item.ruleData])
+    if (item.ruleType === 'point') return ti('ecx9887.gift_point', [item.ruleData])
+    return ''
+  }
+
+  const openProtocol = (e) => {
+    e?.stopPropagation?.()
+    Taro.navigateTo({ url: '/subpages/auth/reg-rule?type=1' })
+  }
+
+  const onPay = async () => {
+    if (paying) return
+    if (!enabled || noDenom || !selected) {
+      Taro.showToast({ title: $t('ecx9887.no_denom'), icon: 'none' })
+      return
+    }
+    if (protocolContent && !agreed) {
+      Taro.showToast({ title: $t('ecx9887.need_agree'), icon: 'none' })
+      return
+    }
+    if (!payType) {
+      Taro.showToast({ title: $t('ecx9887.no_pay_method'), icon: 'none' })
+      return
+    }
+
+    const moneyYuan = Number(selected.money)
+    const totalFee = Math.round(moneyYuan * 100)
+    setState((draft) => {
+      draft.paying = true
+    })
+    Taro.showLoading({ title: $t('ff4d1549.2f9e1f'), mask: true })
+    try {
+      const orderInfo = await api.member.depositPay({
+        total_fee: totalFee,
+        pay_type: payType,
+        distributor_id: getDistributorId() || 0,
+        recharge_rule_id: selected.id,
+        detail: '充值'
+      })
+      Taro.hideLoading()
+      const payParams = {
+        pay_type: payType,
+        pay_channel: payChannel
+      }
+      const info = {
+        order_id: orderInfo.order_id || orderInfo.deposit_trade_id,
+        order_type: orderInfo.order_type || 'recharge',
+        ...orderInfo
+      }
+
+      if (
+        isWeixin &&
+        (payType === 'wxpay' || payChannel === 'wx_lite' || String(payType).includes('wx'))
+      ) {
+        try {
+          const payment = await api.cashier.getPayment({
+            pay_type: payType,
+            pay_channel: payChannel,
+            order_id: info.order_id,
+            order_type: info.order_type
+          })
+          await Taro.requestPayment({
+            timeStamp: payment.timeStamp,
+            nonceStr: payment.nonceStr,
+            package: payment.package,
+            signType: payment.signType,
+            paySign: payment.paySign
+          })
+          Taro.showModal({
+            content: $t('ecx9887.pay_success'),
+            showCancel: false,
+            success: () => {
+              Taro.navigateTo({ url: '/others/pages/recharge/history?type=0' })
             }
+          })
+        } catch (err) {
+          const msg = err?.errMsg || ''
+          if (msg.includes('cancel') || msg.includes('取消')) {
+            Taro.showToast({ title: $t('ecx9887.pay_cancel'), icon: 'none' })
+          } else {
+            Taro.showToast({ title: $t('ecx9887.pay_fail'), icon: 'none' })
           }
-        })
-      },
-      fail: () => {
-        Taro.showModal({
-          content: $t('16726e8e.4548cc'),
-          showCancel: false,
-          success: (res) => {
-            if (res.confirm) {
-              this.getMemberInfo()
-            }
-          }
+        }
+      } else {
+        cashierPayment(payParams, info, () => {
+          Taro.showToast({ title: $t('ecx9887.pay_success'), icon: 'none' })
         })
       }
-    })
+    } catch (e) {
+      Taro.hideLoading()
+      const message = e?.message || e?.data?.message
+      if (message) {
+        Taro.showToast({ title: message, icon: 'none' })
+        if (String(message).includes('金额') || String(message).includes('面额')) {
+          Taro.showToast({ title: $t('ecx9887.config_changed'), icon: 'none' })
+          fetchPage()
+        }
+      } else {
+        Taro.showToast({ title: $t('ecx9887.pay_fail'), icon: 'none' })
+      }
+    } finally {
+      setState((draft) => {
+        draft.paying = false
+      })
+    }
   }
 
-  // 前往充值协议
-  toRule = () => {
-    Taro.navigateTo({
-      url: '/subpages/auth/reg-rule?type=1'
-    })
-  }
-  handleLayoutClose = () => {
-    this.setState({
-      isPaymentOpend: false
-    })
-  }
-  handlePaymentChange = (value, confirm) => {
-    if (!value) return
-    this.setState({
-      payType: value.paymentCode,
-      payChannel: value.paymentChannel,
-      paymentName: value.paymentName,
-      // 仅点确认时关闭；初始化默认值不关弹层
-      ...(confirm ? { isPaymentOpend: false } : {})
-    })
-  }
-  handlePaymentShow = () => {
-    this.setState({
-      isPaymentOpend: true
-    })
-  }
-  // 前往记录
-  toHistory = (type) => {
-    Taro.navigateTo({
-      url: `/others/pages/recharge/history?type=${type}`
-    })
-  }
+  const moneyLabel = selected ? Number(selected.money).toFixed(2) : '0.00'
 
-  // H5支付
-  h5Pay = (param) => {
-    console.log(param)
-    Taro.showToast({
-      title: $t('ff4d1549.7f683f')
-    })
-  }
-
-  render() {
-    const {
-      currentShop,
-      deposit,
-      amounts,
-      active,
-      value,
-      ruleValue,
-      payType,
-      payChannel,
-      paymentName,
-      isPaymentOpend
-    } = this.state
-    const { colors } = this.props
-    const amountLength = amounts.length - 1
-    const primaryColor = colors?.data?.[0]?.primary || '#d42f29'
-    return (
-      <SpPage className='recharge' title={$t('990d9cbc.0ae749')}>
-        {/* 当前门店 */}
-        {currentShop?.name ? (
-          <View className='shopName' onClick={this.setStore.bind(this, true)}>
-            {ti('ff4d1549.b550d2', [currentShop.name])}
-          </View>
-        ) : null}
-        {/* 余额 */}
-        <View className='balance'>
-          <SpImage className='balanceImg' src='buy.png' />
-          <View className='content'>
-            <View className='balancePrice'>¥{deposit / 100}</View>
-            <View className='balanceTip'>{$t('ff4d1549.15ff4b')}</View>
-          </View>
-        </View>
-        <SpCell
-          title={$t('dd9e86e1.415b28')}
-          isLink
-          onClick={this.toHistory.bind(this, 0)}
-        ></SpCell>
-        <SpCell
-          title={$t('dd9e86e1.58cd6d')}
-          isLink
-          onClick={this.toHistory.bind(this, 1)}
-        ></SpCell>
-        <SpCell
-          isLink
-          border={false}
-          title={$t('250b375e.0c9d2b')}
-          onClick={this.handlePaymentShow}
+  return (
+    <SpPage className='page-deposit-recharge'>
+      <View className='page-deposit-recharge__hd'>
+        <Text className='page-deposit-recharge__title'>{$t('ecx9887.recharge_amount')}</Text>
+        <Text
+          className='page-deposit-recharge__link'
+          onClick={() => Taro.navigateTo({ url: '/others/pages/recharge/history?type=0' })}
         >
-          <Text>{paymentName || payTypeTextFallback(payType, this.props.pointName)}</Text>
-        </SpCell>
-        <SpCashier
-          isOpened={isPaymentOpend}
-          value={payChannel || payType}
-          showDeposit={false}
-          onClose={this.handleLayoutClose}
-          onChange={this.handlePaymentChange}
-        />
-        {/* 充值协议 */}
-        <View className='balancePro'>
-          <View className='price'>{$t('ff4d1549.1bcb8e')}</View>
-          <View className='pro'>
-            {$t('ff4d1549.24260a')}
-            <Text className='proText' onClick={this.toRule.bind(this)}>
-              {$t('30790878.0de4fa')}
-            </Text>
-            {$t('ff4d1549.77919f')}
-          </View>
+          {$t('ecx9887.recharge_records')} <Text className='page-deposit-recharge__link-arrow at-icon at-icon-chevron-right'></Text>
+        </Text>
+      </View>
+
+      {noDenom ? (
+        <View className='page-deposit-recharge__empty'>{$t('ecx9887.no_denom')}</View>
+      ) : (
+        <View className='page-deposit-recharge__grid'>
+          {amounts.map((item, index) => (
+            <View
+              key={item.id || index}
+              className={classNames('page-deposit-recharge__amount', {
+                'is-active': index === active
+              })}
+              onClick={() =>
+                setState((draft) => {
+                  draft.active = index
+                })
+              }
+            >
+              <Text className='page-deposit-recharge__amount-num'>{item.money}元</Text>
+              {!!giftText(item) && (
+                <Text className='page-deposit-recharge__gift'>{giftText(item)}</Text>
+              )}
+              {index === active && (
+                <View className='page-deposit-recharge__check'>
+                  <Text className='page-deposit-recharge__check-icon'>✓</Text>
+                </View>
+              )}
+            </View>
+          ))}
         </View>
-        <View className='main'>
-          <View className='priceList'>
-            {amounts.map((item, index) => (
-              <View
-                key={item.money}
-                className={classNames('default', { primary: index === active })}
-                style={`background: ${index === active ? primaryColor : '#efefef'}`}
-                onClick={this.handleClickItem.bind(this, index, item)}
-              >
-                {index !== amountLength ? ti('ff4d1549.4d7ebf', [item.money]) : item.money}
+      )}
+
+      {showPayList && (
+        <View className='page-deposit-recharge__pay'>
+          {payList.map((item, idx) => {
+            const code = item.paymentCode
+            const name = item.paymentName
+            const checked = payType === code
+            const icon = resolvePayIcon(item)
+            return (
+              <View key={code || idx}>
+                {idx > 0 && <View className='page-deposit-recharge__pay-divider' />}
+                <View
+                  className='page-deposit-recharge__pay-item'
+                  onClick={() =>
+                    setState((draft) => {
+                      draft.payType = code
+                      draft.payChannel = item.paymentChannel || code
+                    })
+                  }
+                >
+                  <View className='page-deposit-recharge__pay-left'>
+                    {icon ? (
+                      <SpImage
+                        className='page-deposit-recharge__pay-icon'
+                        src={icon}
+                        mode='aspectFit'
+                      />
+                    ) : (
+                      <View className='page-deposit-recharge__pay-icon-placeholder' />
+                    )}
+                    <Text className='page-deposit-recharge__pay-name'>{name}</Text>
+                  </View>
+                  <SpImage
+                    className='page-deposit-recharge__radio'
+                    src={checked ? ICON_RADIO_ON : ICON_RADIO_OFF}
+                    mode='aspectFit'
+                  />
+                </View>
               </View>
-            ))}
-          </View>
-          {/* 输入其他金额 */}
-          {active === amountLength && (
-            <View>
-              <Input
-                className='priceInput'
-                min={1}
-                type='number'
-                placeholder={$t('ff4d1549.d594b7')}
-                value={value}
-                onInput={this.handleQuantityChange.bind(this)}
-              />
-            </View>
-          )}
-          {/* 额外奖励 */}
-          {ruleValue && (
-            <View className='ruleValue'>
-              {$t('ff4d1549.e80820')}
-              <Text className='text'>{ruleValue}</Text>
-            </View>
-          )}
-          <View
-            className='submit'
-            style={`background: ${primaryColor}`}
-            onClick={this.recharge.bind(this)}
-          >
-            {$t('ff4d1549.6273cd')}
+            )
+          })}
+        </View>
+      )}
+
+      {!!protocolContent && (
+        <View className='page-deposit-recharge__agree'>
+          <SpImage
+            className='page-deposit-recharge__checkbox'
+            src={agreed ? ICON_RADIO_ON : ICON_RADIO_OFF}
+            mode='aspectFit'
+            onClick={() =>
+              setState((draft) => {
+                draft.agreed = !draft.agreed
+              })
+            }
+          />
+          <View className='page-deposit-recharge__agree-text'>
+            <Text>{$t('ecx9887.agree_protocol')}</Text>
+            <Text className='page-deposit-recharge__protocol' onClick={openProtocol}>
+              {$t('ecx9887.member_protocol')}
+            </Text>
           </View>
         </View>
-      </SpPage>
-    )
-  }
+      )}
+
+      <View
+        className={classNames('page-deposit-recharge__btn', {
+          'is-disabled': noDenom || paying || !payType
+        })}
+        onClick={onPay}
+      >
+        {ti('ecx9887.pay_now', [moneyLabel])}
+      </View>
+    </SpPage>
+  )
 }
 
-function payTypeTextFallback(payType, pointName) {
-  if (!payType) return ''
-  const map = {
-    point: ti('349e8d9f.717604', [pointName]),
-    wxpay: process.env.TARO_ENV === 'weapp' ? $t('175b20c3.bffe28') : $t('36c99ee5.330ef6'),
-    deposit: $t('349e8d9f.89ac23'),
-    delivery: $t('349e8d9f.2d2ccd'),
-    hfpay: $t('175b20c3.bffe28')
-  }
-  return map[payType] || payType
-}
+export default RechargeIndex

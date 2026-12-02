@@ -14,29 +14,6 @@ import api from '@/api'
 import { useTranslation, $t } from '@/i18n'
 import './comp-buytoolbar.scss'
 
-/** BUY_TOOL_BTNS 的 `key` → i18n 文案键（与 consts 中文一致） */
-const BUY_TOOLBAR_TITLE_I18N = {
-  notice: '91cdd6e0.46a6b2',
-  subscribe: '91cdd6e0.6a26cf',
-  addcart: '91cdd6e0.62d369',
-  fastbuy: '4d1e9bfe.5fd2f9',
-  gift: '91cdd6e0.235979',
-  activity_will_start: '91cdd6e0.689272',
-  activity_fast_buy: '4d1e9bfe.d8a40b',
-  activity_buy: '4d1e9bfe.5fd2f9',
-  activity_group_buy: '4d1e9bfe.ccb0dd',
-  exchange: '4d1e9bfe.525bb2',
-  exchange_point: '4d1e9bfe.525bb2',
-  only_show: '91cdd6e0.820df2',
-  nostore: '91cdd6e0.7cfe76',
-  share: '91cdd6e0.e2829e'
-}
-
-function buyToolbarBtnTitle(item) {
-  const k = BUY_TOOLBAR_TITLE_I18N[item.key]
-  return k ? $t(k) : item.title
-}
-
 function CompGoodsBuyToolbar(props) {
   useTranslation()
   console.log('BUY_TOOL_BTNS', BUY_TOOL_BTNS)
@@ -48,6 +25,7 @@ function CompGoodsBuyToolbar(props) {
     onChange = () => {},
     onSubscribe = () => {}
   } = props
+  const activePresaleView = presaleView || info?.presaleView
   const { cartCount = 0 } = useSelector((state) => state.cart)
   const { favs = [] } = useSelector((state) => state.user)
   const $instance = getCurrentInstance() || {}
@@ -80,13 +58,20 @@ function CompGoodsBuyToolbar(props) {
       } else if (!currentSku && info.subscribe) {
         btns.push(BUY_TOOL_BTNS().SUBSCRIBE)
       } else {
-        btns.push(BUY_TOOL_BTNS().NOTICE)
+        btns.push(presaleBtns.PRESALE_FAST_BUY)
       }
       return
     }
 
-    if (info.isGift) {
-      btns.push(BUY_TOOL_BTNS().GIFT)
+    if (stock <= 0) {
+      // H5：与 Web 一致展示无货；小程序保留到货通知订阅
+      if (isWeb) {
+        btns.push(BUY_TOOL_BTNS().NO_STORE)
+      } else if (!currentSku && info.subscribe) {
+        btns.push(BUY_TOOL_BTNS().SUBSCRIBE)
+      } else {
+        btns.push(BUY_TOOL_BTNS().NOTICE)
+      }
       return
     }
 
@@ -122,9 +107,65 @@ function CompGoodsBuyToolbar(props) {
   RenderBtns()
 
   const onChangeLogin = async ({ key }) => {
-    const { dtid, card_id, user_card_id } = $instance?.router?.params
+    const { card_id, user_card_id } = $instance?.router?.params
+    const subscribeDistributorId = resolveDistributorId()
     console.log('onChangeLogin:', key)
-    if (key == 'notice') {
+    if (key === 'presale_subscribed') {
+      if (!info.presaleSubscribe) return false
+
+      const { confirm } = await Taro.showModal({
+        content: $t('c10653e1.a00125'),
+        cancelText: $t('61e2d21a.625fb2'),
+        confirmText: $t('c29e2520.98cb95')
+      })
+      if (!confirm) return
+
+      try {
+        await api.user.subscribePresale(info.itemId)
+        onSubscribe('presale_unsubscribe')
+        showToast($t('c73c4371.2111cc'))
+      } catch (e) {
+        showToast(e?.message || $t('4d9ffcb1.7481a1'))
+      }
+      return
+    }
+    if (key === 'presale_subscribe') {
+      if (info.presaleSubscribe) return false
+
+      if (isWeb) {
+        showToast($t('c10653e1.a00124'))
+        return
+      }
+
+      try {
+        const { template_id } = await api.user.newWxaMsgTmpl({
+          temp_name: 'yykweishop',
+          source_type: 'presale'
+        })
+        const tmplIds = Array.isArray(template_id) ? template_id : template_id ? [template_id] : []
+        if (!tmplIds.length) {
+          showToast($t('c10653e1.a00124'))
+          return
+        }
+        await new Promise((resolve, reject) => {
+          Taro.requestSubscribeMessage({
+            tmplIds,
+            success: resolve,
+            fail: reject
+          })
+        })
+        await api.user.subscribePresale(info.itemId)
+        onSubscribe('presale_subscribe')
+        showToast($t('21544271.9f91d7'))
+      } catch (e) {
+        const errText = String(e?.errMsg || e?.message || '')
+        // 用户拒绝订阅消息时不登记、不置「已订阅」
+        if (errText.includes('cancel') || errText.includes('deny')) {
+          return
+        }
+        showToast(errText || $t('c10653e1.a00124'))
+      }
+    } else if (key == 'notice') {
       const { subscribe } = info
       if (!currentSku && subscribe) return false
 
@@ -159,7 +200,7 @@ function CompGoodsBuyToolbar(props) {
       const { itemId } = info
       const { status } = await api.cart.exchangeGood({
         item_id: itemId,
-        distributor_id: dtid,
+        distributor_id: subscribeDistributorId,
         user_card_id
       })
       if (status) {
@@ -188,11 +229,10 @@ function CompGoodsBuyToolbar(props) {
 
   const isFaved = favs.findIndex((item) => item.item_id == info.itemId) > -1
   return (
-    <View className='comp-goodsbuytoolbar'>
+    <View className='comp-goodsbuytoolbar comp-goodsbuytoolbar--detail'>
       <SpLogin className='shoucang-wrap' onChange={onChangeCollection.bind(this)}>
         <View className='toolbar-item'>
           <Text className={classNames('iconfont', isFaved ? 'icon-star_on' : 'icon-star')}></Text>
-          <Text className='toolbar-item-txt'>{$t('21544271.ae336c')}</Text>
         </View>
       </SpLogin>
       <View
@@ -200,7 +240,6 @@ function CompGoodsBuyToolbar(props) {
         onClick={navigateTo.bind(this, '/pages/cart/espier-index?showBack=1')}
       >
         <Text className='iconfont icon-cart'></Text>
-        <Text className='toolbar-item-txt'>{$t('21544271.c017be')}</Text>
         {cartCount > 0 && <Text className='cart-count'>{cartCount}</Text>}
       </View>
       <View
@@ -209,23 +248,44 @@ function CompGoodsBuyToolbar(props) {
         })}
       >
         {btns.map((item, index) => {
-          if (item.btnStatus == 'disabled') {
+          const isStaticBtn = item.btnStatus === 'disabled'
+          if (isStaticBtn) {
             return (
               <View
                 className={classNames('btn-item', `btn-${item.btnStatus}`)}
                 key={`btn-item__${index}`}
               >
-                {buyToolbarBtnTitle(item)}
+                {item.title}
               </View>
             )
           } else {
             return (
               <SpLogin
-                className={classNames('btn-item', `btn-${item.btnStatus}`)}
+                className={classNames('btn-item', `btn-${item.btnStatus}`, {
+                  'btn-item--presale-dark':
+                    item.key === 'presale_deposit' || item.key === 'presale_subscribe'
+                })}
                 onChange={onChangeLogin.bind(this, item)}
                 key={`btn-item__${index}`}
               >
-                <View className='btn-item-txt'>{buyToolbarBtnTitle(item)}</View>
+                <View className='btn-item-txt'>
+                  {item.key === 'presale_deposit' && item.depositCents > 0 ? (
+                    <View className='presale-deposit-btn'>
+                      <SpPrice
+                        unit='cent'
+                        value={item.depositCents}
+                        size={36}
+                        weight={600}
+                        color='#ffffff'
+                      />
+                      <Text className='presale-deposit-btn__label'>
+                        {item.title}
+                      </Text>
+                    </View>
+                  ) : (
+                    item.title
+                  )}
+                </View>
               </SpLogin>
             )
           }

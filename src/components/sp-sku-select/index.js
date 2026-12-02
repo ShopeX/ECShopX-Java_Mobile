@@ -9,15 +9,7 @@ import { AtButton } from 'taro-ui'
 import { View, Text } from '@tarojs/components'
 import { useImmer } from 'use-immer'
 import { SG_ROUTER_PARAMS } from '@/consts/localstorage'
-import {
-  SpFloatLayout,
-  SpButton,
-  SpImage,
-  SpPrice,
-  SpInputNumber,
-  SpGoodsPrice,
-  SpLogin
-} from '@/components'
+import { SpFloatLayout, SpButton, SpImage, SpPrice, SpInputNumber, SpLogin } from '@/components'
 import { addCart, updateCount, updateShopCartCount } from '@/store/slices/cart'
 import { BUY_TOOL_BTNS } from '@/consts'
 import api from '@/api'
@@ -58,6 +50,14 @@ const initialState = {
 }
 const $instance = Taro.getCurrentInstance()
 
+// 底栏主按钮字号：与商详底栏 .btn-item-txt（32rpx）保持一致，
+// 用内联样式锁定，避免被 taro-ui 不同 size 变体的字号覆盖。
+// 不可在模块顶层调用 pxTransform：H5 需 initPxTransform 后才有 deviceRatio
+const getSkuBtnStyle = () => ({
+  fontSize: Taro.pxTransform(32),
+  lineHeight: Taro.pxTransform(98)
+})
+
 function SpSkuSelect(props) {
   const {
     info,
@@ -68,6 +68,8 @@ function SpSkuSelect(props) {
     onConfirm = null,
     type,
     hideInputNumber = false,
+    // 底部按钮区设计高度（rpx，不含安全距离），与商详底栏 160 保持一致
+    footerHeight = 160,
     onSubscribe = () => {}
   } = props
   useTranslation()
@@ -467,7 +469,7 @@ function SpSkuSelect(props) {
     }
   }
 
-  const renderFooter = () => {
+  const renderActionButton = () => {
     let btnTxt = ''
     Object.keys(BUY_TOOL_BTNS()).forEach((key) => {
       if (BUY_TOOL_BTNS()[key].key == type) {
@@ -478,7 +480,7 @@ function SpSkuSelect(props) {
       // H5：与 Web 一致，无货/暂无库存（不可订阅）
       if (isWeb) {
         return (
-          <AtButton circle type='primary' disabled>
+          <AtButton circle type='primary' disabled customStyle={getSkuBtnStyle()}>
             {BUY_TOOL_BTNS().NO_STORE.title}
           </AtButton>
         )
@@ -486,44 +488,106 @@ function SpSkuSelect(props) {
       // 小程序：到货通知，支持订阅消息
       if (subscribed) {
         return (
-          <AtButton circle type='primary' disabled>
+          <AtButton circle type='primary' disabled customStyle={getSkuBtnStyle()}>
             {BUY_TOOL_BTNS().SUBSCRIBE.title}
           </AtButton>
         )
       }
       return (
         <SpLogin onChange={handleSubscribe}>
-          <AtButton circle type='primary' loading={subscribeLoading}>
+          <AtButton circle type='primary' loading={subscribeLoading} customStyle={getSkuBtnStyle()}>
             {BUY_TOOL_BTNS().NOTICE.title}
           </AtButton>
         </SpLogin>
       )
     } else if (type == 'picker') {
       return (
-        <AtButton circle type='primary' onClick={onClose}>
+        <AtButton circle type='primary' onClick={onClose} customStyle={getSkuBtnStyle()}>
           {$t('b232790d.38cf16')}
         </AtButton>
       )
     } else if (type == 'addcart') {
       return (
-        <AtButton circle loading={loading} type='primary' onClick={addToCart}>
+        <AtButton
+          circle
+          loading={loading}
+          type='primary'
+          onClick={addToCart}
+          customStyle={getSkuBtnStyle()}
+        >
           {btnTxt}
         </AtButton>
       )
     } else if (type == 'checkoutAdd') {
       return (
-        <AtButton circle loading={loading} type='primary' onClick={handleCheckoutAdd}>
+        <AtButton
+          circle
+          loading={loading}
+          type='primary'
+          onClick={handleCheckoutAdd}
+          customStyle={getSkuBtnStyle()}
+        >
           加入结算
         </AtButton>
       )
     } else {
       return (
-        <AtButton circle loading={loading} type='primary' onClick={fastBuy}>
+        <AtButton
+          circle
+          loading={loading}
+          type='primary'
+          onClick={fastBuy}
+          customStyle={getSkuBtnStyle()}
+        >
           {btnTxt}
         </AtButton>
       )
     }
   }
+
+  // 底部：价格 + 主按钮（Figma 400:4044 / 398:3848）
+  // 定金预售底栏展示「定金 + 定金金额」，而不是商品金额
+  const presaleView = info?.presale?.presaleView
+  const isDepositPresale = !!presaleView?.isPresale && presaleView.mode === 'deposit'
+  const depositCents = Number(presaleView?.depositAmountCents) || 0
+  // 预售标：定金预售 / 预售（Figma 400:4026 下方的黑底小标签）
+  const presaleTagText = presaleView?.isPresale
+    ? presaleView.mode === 'deposit'
+      ? $t('c10653e1.a00101')
+      : $t('c10653e1.a00102')
+    : ''
+
+  const renderFooter = () => (
+    <View className='sku-footer'>
+      {isDepositPresale ? (
+        <View className='sku-footer__price sku-footer__price--deposit'>
+          <Text className='sku-footer__deposit-label'>{$t('c10653e1.a0011d')}</Text>
+          <SpPrice
+            value={depositCents}
+            unit='cent'
+            showdecimal
+            size={40}
+            unitSize={28}
+            weight={500}
+            color='#0a0a0a'
+          />
+        </View>
+      ) : (
+        <View className='sku-footer__price'>
+          <SpPrice
+            value={curItem ? curItem.price : info.price}
+            pointMode={!!info.point}
+            showdecimal
+            size={40}
+            unitSize={28}
+            weight={500}
+            color='#0a0a0a'
+          />
+        </View>
+      )}
+      <View className='sku-footer__action'>{renderActionButton()}</View>
+    </View>
+  )
 
   const renderLimitTip = () => {
     const { nospec, activityType, activityInfo, purlimitByCart, purlimitByFastbuy } = info
@@ -602,24 +666,22 @@ function SpSkuSelect(props) {
       className='sp-sku-select'
       open={open}
       onClose={onClose}
+      hideClose
+      footerHeight={footerHeight}
       renderFooter={renderFooter()}
     >
       <View className='sku-info'>
         <SpImage
           className='sku-image'
           src={getImgs()}
-          width={170}
-          height={170}
+          width={168}
+          height={168}
           mode='aspectFit'
           onClick={handlePreviewImage}
         />
         <View className='info-bd'>
-          {/* <View className='goods-sku-price'>
-            <SpPrice value={curItem ? curItem.price : info.price}></SpPrice>
-            <SpPrice value={curItem ? curItem.marketPrice : info.marketPrice} lineThrough></SpPrice>
-          </View> */}
           <View className='title'>{info.itemName}</View>
-          <SpGoodsPrice info={curItem || info} />
+          {presaleTagText ? <View className='sku-tag'>{presaleTagText}</View> : null}
           <View className='goods-sku-txt'>
             {curItem ? ti('47ac6066.aa995b', [skuText]) : skuText}
           </View>
@@ -649,7 +711,7 @@ function SpSkuSelect(props) {
                   key={`sku-values-item__${idx}`}
                 >
                   {spec.specImgs.length > 0 && (
-                    <SpImage src={spec.specImgs[0]} width={260} height={260} mode='aspectFit' />
+                    <SpImage src={spec.specImgs[0]} width={258} height={258} mode='aspectFit' />
                   )}
                   <View className='spec-name'>{spec.specName}</View>
                 </View>

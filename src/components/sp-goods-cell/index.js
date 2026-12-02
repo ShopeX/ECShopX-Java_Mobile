@@ -8,7 +8,7 @@ import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { SpImage, SpPrice, SpPoint } from '@/components'
 import { GOODS_TYPE } from '@/consts'
-import { VERSION_IN_PURCHASE } from '@/utils'
+import { VERSION_IN_PURCHASE, isPresaleGoodsForPriceDisplay } from '@/utils'
 import { $t, ti } from '@/i18n'
 import './index.scss'
 
@@ -20,7 +20,7 @@ const ORDER_ITEM_TYPE_KEY = {
 }
 
 function SpGoodsCell(props) {
-  const { info, isPurchase = false, onSelectSku, onRemove } = props
+  const { info, isPurchase = false, onSelectSku, onRemove, presaleTag, presaleDeposit } = props
   const { userInfo = {}, vipInfo = {} } = useSelector((state) => state.user)
   const { priceDisplayConfig = {} } = useSelector((state) => state.purchase)
   const { checkout_page = {} } = priceDisplayConfig
@@ -28,6 +28,8 @@ function SpGoodsCell(props) {
   if (!info) {
     return null
   }
+
+  const hideMemberTierPrice = Boolean(presaleTag) || isPresaleGoodsForPriceDisplay(info)
 
   const handleClick = () => {
     onSelectSku && onSelectSku(info)
@@ -57,7 +59,7 @@ function SpGoodsCell(props) {
     _price = t_activityPrice
   } else if (!isNaN(t_packagePrice)) {
     _price = t_packagePrice
-  } else if (!isNaN(t_memberPrice)) {
+  } else if (!isNaN(t_memberPrice) && !hideMemberTierPrice) {
     _price = t_memberPrice
   } else {
     _price = t_price
@@ -95,6 +97,7 @@ function SpGoodsCell(props) {
             </View>
           )}
         </View>
+        {presaleTag ? <View className='goods-presale-tag'>{presaleTag}</View> : null}
         <View className='item-bd'>
           <View>
             {/* 多规格商品 */}
@@ -112,7 +115,7 @@ function SpGoodsCell(props) {
           </View>
         </View>
         <View className='labels-block'>
-          {!isNaN(memberPrice) && !VERSION_IN_PURCHASE && (
+          {!hideMemberTierPrice && !isNaN(memberPrice) && !VERSION_IN_PURCHASE && (
             <View className='goods-type'>
               {vipInfo?.isVip ? vipInfo?.grade_name : userInfo?.gradeInfo?.grade_name}
             </View>
@@ -183,6 +186,12 @@ function SpGoodsCell(props) {
 
           {info.num && <Text className='item-num'>x {info.num}</Text>}
         </View>
+        {presaleDeposit ? (
+          <View className='goods-presale-deposit'>
+            <Text className='goods-presale-deposit__label'>{$t('c10653e1.a00113')}</Text>
+            {presaleDeposit}
+          </View>
+        ) : null}
       </View>
     </View>
   )

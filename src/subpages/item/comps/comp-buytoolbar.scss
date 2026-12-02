@@ -38,10 +38,8 @@
     flex: 0 0 88px;
     width: 88px;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
     position: relative;
     box-sizing: border-box;
 
@@ -134,6 +132,40 @@
         background: #e5e5e5;
         color: #8d8d8d;
       }
+
+      &.btn-item--presale-dark.btn-active {
+        /* prettier-ignore */
+        border: 1PX solid var(--color-primary);
+        background: var(--color-primary);
+        color: #ffffff;
+
+        .btn-item-txt {
+          color: #ffffff;
+        }
+
+        .presale-deposit-btn {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          color: #ffffff;
+
+          .sp-price,
+          .sp-price__symbol,
+          .sp-price__int,
+          .sp-price__decimal {
+            color: #ffffff !important;
+          }
+
+          &__label {
+            font-size: 24px;
+            font-weight: 500;
+            line-height: 34px;
+            color: #ffffff;
+          }
+        }
+      }
     }
 
     &.mutiplte-btn {
@@ -142,6 +174,46 @@
       .btn-item {
         flex: 1;
         max-width: calc(50% - 6px);
+      }
+    }
+  }
+
+  /* 商详底栏（Figma 48:2042，375 画板 ×2） */
+  &--detail {
+    height: 160px;
+    padding: 0 32px;
+    /* prettier-ignore */
+    border-top: 1PX solid #e5e7eb;
+
+    .shoucang-wrap,
+    .toolbar-item {
+      flex: 0 0 100px;
+      width: 100px;
+    }
+
+    .icon-star,
+    .icon-star_on,
+    .icon-cart {
+      font-size: 58px;
+    }
+
+    .toolbar-item {
+      align-items: center;
+      justify-content: center;
+    }
+
+    .toolbar-btns {
+      height: 100px;
+      margin-left: 60px;
+
+      .btn-item {
+        height: 100px;
+        border-radius: 60px;
+
+        .btn-item-txt {
+          height: 100px;
+          font-size: 32px;
+        }
       }
     }
   }

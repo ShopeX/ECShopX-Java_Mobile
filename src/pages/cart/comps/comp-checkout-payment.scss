@@ -1,0 +1,93 @@
+/**
+ * 结算页内嵌支付方式 — Figma 64:149（375 设计稿 ×2）
+ */
+.comp-checkout-payment {
+  background: #fff;
+  border-radius: 24px;
+  padding: 40px 0 20px;
+  margin-bottom: 20px;
+  overflow: hidden;
+
+  &__title {
+    padding: 0 32px;
+    height: 60px;
+    line-height: 32px;
+    font-size: 28px;
+    font-weight: 700;
+    color: #0a0a0a;
+    box-sizing: border-box;
+  }
+
+  &__item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 30px 40px;
+    box-sizing: border-box;
+
+    &.is-disabled {
+      opacity: 0.55;
+    }
+  }
+
+  &__left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  &__icon {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+
+  &__icon-placeholder {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+
+  &__label {
+    font-size: 30px;
+    font-weight: 400;
+    color: #1a1d20;
+    line-height: 1.2;
+  }
+
+  &__right {
+    display: flex;
+    align-items: center;
+    gap: 30px;
+    flex-shrink: 0;
+  }
+
+  &__balance {
+    font-size: 24px;
+    font-weight: 400;
+    color: #0a0a0a;
+    line-height: 32px;
+    white-space: nowrap;
+
+    &.is-insufficient {
+      color: #0a0a0a;
+    }
+  }
+
+  &__radio {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+
+    &.is-disabled {
+      opacity: 0.45;
+    }
+  }
+
+  &__divider {
+    height: 1px;
+    margin: 0 40px;
+    background: #f0f0f0;
+  }
+}

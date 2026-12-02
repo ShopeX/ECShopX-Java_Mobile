@@ -1,0 +1,77 @@
+/**
+ * Copyright © ShopeX （http://www.shopex.cn）. All rights reserved.
+ * See LICENSE file for license details.
+ *
+ * 结算页内联支付方式（Figma 图二）
+ */
+.sp-pay-method-list {
+  display: flex;
+  flex-direction: column;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    padding: 30px 0;
+    position: relative;
+
+    /* 行间分割线：左右与内容对齐 */
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      /* prettier-ignore */
+      height: 1PX;
+      background: #f0f0f0;
+    }
+
+    &:last-child::before {
+      display: none;
+    }
+  }
+
+  &__item .iconfont.sp-pay-method-list__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-right: 20px;
+    font-size: 48px;
+    line-height: 1;
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+    font-size: 28px;
+    color: #1a1d20;
+    line-height: 40px;
+  }
+
+  &__extra {
+    flex-shrink: 0;
+    margin-right: 16px;
+    font-size: 26px;
+    color: #999999;
+    line-height: 40px;
+  }
+
+  &__item .iconfont.sp-pay-method-list__check {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
+    line-height: 1;
+    color: var(--color-primary);
+
+    &.icon-round {
+      color: #c0c4cc;
+    }
+  }
+}

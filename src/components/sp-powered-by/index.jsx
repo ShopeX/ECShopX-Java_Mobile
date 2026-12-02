@@ -3,19 +3,10 @@
  * See LICENSE file for license details.
  */
 import React, { memo } from 'react'
-import { View, Text } from '@tarojs/components'
-import { SpImage } from '@/components'
-import classNames from 'classnames'
-import './index.scss'
 
-function SpPoweredBy(props) {
-  const { className } = props
-  return (
-    <View className={classNames('sp-powered-by', className)}>
-      <Text className='sp-powered-by__text'>Powered by</Text>
-      <SpImage src='powered-logo.png' className='sp-powered-by__logo' mode='contain' />
-    </View>
-  )
+/** java-license：已去除商派底部 Powered by logo */
+function SpPoweredBy() {
+  return null
 }
 
 export default memo(SpPoweredBy)
