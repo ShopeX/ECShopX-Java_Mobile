@@ -201,6 +201,27 @@ export function thousandthFormat(value) {
   return (value.toString() + '').replace(/\d{1,3}(?=(\d{3})+(\.\d*)?$)/g, '$&,')
 }
 
+// 接口返回的 pics 有多种形态：图片地址数组、JSON 字符串数组、单个图片地址、空值
+// 统一转成图片地址数组，避免直接取 pics[0] 时报 "Cannot read properties of undefined"
+export function parsePics(pics) {
+  if (Array.isArray(pics)) return pics.filter(Boolean)
+  if (typeof pics !== 'string') return []
+
+  const str = pics.trim()
+  if (!str) return []
+
+  if (str.startsWith('[')) {
+    try {
+      const arr = JSON.parse(str)
+      return Array.isArray(arr) ? arr.filter(Boolean) : []
+    } catch (e) {
+      return []
+    }
+  }
+
+  return [str]
+}
+
 export async function normalizeQuerys(params = {}) {
   const { scene, ...rest } = params
   const queryStr = decodeURIComponent(scene)
