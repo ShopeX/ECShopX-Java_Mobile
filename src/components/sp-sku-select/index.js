@@ -551,6 +551,9 @@ function SpSkuSelect(props) {
   const presaleView = info?.presale?.presaleView
   const isDepositPresale = !!presaleView?.isPresale && presaleView.mode === 'deposit'
   const depositCents = Number(presaleView?.depositAmountCents) || 0
+  const priceSource = curItem || info
+  const activityPrice = Number(priceSource?.activityPrice)
+  const footerPrice = !Number.isNaN(activityPrice) && activityPrice > 0 ? activityPrice : priceSource?.price
   // 预售标：定金预售 / 预售（Figma 400:4026 下方的黑底小标签）
   const presaleTagText = presaleView?.isPresale
     ? presaleView.mode === 'deposit'
@@ -576,7 +579,7 @@ function SpSkuSelect(props) {
       ) : (
         <View className='sku-footer__price'>
           <SpPrice
-            value={curItem ? curItem.price : info.price}
+            value={footerPrice}
             pointMode={!!info.point}
             showdecimal
             size={40}
