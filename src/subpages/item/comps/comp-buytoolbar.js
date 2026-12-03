@@ -33,6 +33,11 @@ const BUY_TOOLBAR_TITLE_I18N = {
 }
 
 function buyToolbarBtnTitle(item) {
+  // 参团进 PDP 会带 team_id，按钮应显示「我要参团」而非「我要开团」
+  if (item.key === 'activity_group_buy') {
+    const { team_id } = getCurrentInstance()?.router?.params || {}
+    if (team_id) return $t('0d10d00a.f739a7')
+  }
   const k = BUY_TOOLBAR_TITLE_I18N[item.key]
   return k ? $t(k) : item.title
 }
