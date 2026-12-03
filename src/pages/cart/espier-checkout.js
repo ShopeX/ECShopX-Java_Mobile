@@ -375,8 +375,8 @@ function CartCheckout(props) {
         temp_name: 'yykweishop',
         source_type: receiptType === 'logistics' ? 'logistics_order' : 'ziti_order'
       }
-      // 定金预售下单额外标记预售类型；全款预售不传
-      if (presaleCheckout?.isPresaleCheckout && presaleCheckout?.presaleMode === 'deposit') {
+      // 只有接口明确是定金预售才传；全款预售不传 presale_type
+      if (presaleCheckout?.presaleType === 'deposit') {
         templeparams.presale_type = 'deposit'
       }
       const { template_id } = await api.user.newWxaMsgTmpl(templeparams)

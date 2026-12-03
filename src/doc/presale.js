@@ -29,6 +29,8 @@ export const DETAIL_GOODS_PRESALE = {
 const CHECKOUT_PRESALE = {
   isPresaleCheckout: ({ is_presale }) => Boolean(is_presale),
   presaleMode: ({ presale_type }) => normalizePresaleMode(presale_type) || 'deposit',
+  /** 接口原始预售类型，未识别时为 null，不用定金兜底 */
+  presaleType: ({ presale_type }) => normalizePresaleMode(presale_type),
   payNode: ({ presale_pay_node }) => presale_pay_node || 'deposit',
   depositPayableCents: 'presale_deposit_fee',
   tailPayableCents: 'presale_tail_fee',
