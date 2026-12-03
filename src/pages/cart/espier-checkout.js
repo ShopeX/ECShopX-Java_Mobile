@@ -342,40 +342,11 @@ function CartCheckout(props) {
     }
 
     if (isWeixin) {
-      if (presaleCheckout?.isPresaleCheckout) {
-        const presaleItemIds = [
-          ...new Set(
-            detailInfo
-              .filter((item) => !item.isRecommend && item.itemId)
-              .map((item) => item.itemId)
-          )
-        ]
-        const { template_id: presaleTmplIds } = await api.user.newWxaMsgTmpl({
-          temp_name: 'yykweishop',
-          source_type: 'presale',
-          showError: false
-        })
-        const presaleTmps = Array.isArray(presaleTmplIds)
-          ? presaleTmplIds
-          : presaleTmplIds
-            ? [presaleTmplIds]
-            : []
-        if (presaleTmps.length) {
-          try {
-            await Taro.requestSubscribeMessage({ tmplIds: presaleTmps })
-            for (const itemId of presaleItemIds) {
-              await api.user.subscribePresale(itemId, { showError: false })
-            }
-          } catch (e) {
-            log.debug('presale subscribe at checkout skipped', e)
-          }
-        }
-      }
       const templeparams = {
         temp_name: 'yykweishop',
         source_type: receiptType === 'logistics' ? 'logistics_order' : 'ziti_order'
       }
-      // 只有接口明确是定金预售才传；全款预售不传 presale_type
+      // 定金预售：不改 source_type，仅附带 presale_type；全款预售与普通订单一致
       if (presaleCheckout?.presaleType === 'deposit') {
         templeparams.presale_type = 'deposit'
       }
