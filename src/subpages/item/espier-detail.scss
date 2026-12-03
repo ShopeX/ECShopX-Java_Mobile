@@ -90,11 +90,23 @@
       }
     }
 
+    &__cell--address.sp-cell {
+      align-items: flex-start;
+    }
+
     &__value {
       font-size: 28px;
       color: #0a0a0a;
       line-height: 40px;
       @include text-overflow();
+    }
+
+    &__address {
+      width: 100%;
+      font-size: 28px;
+      color: #0a0a0a;
+      line-height: 40px;
+      @include multi-ellipsis(2);
     }
   }
 

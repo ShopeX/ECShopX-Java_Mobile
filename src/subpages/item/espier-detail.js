@@ -991,10 +991,14 @@ function EspierDetail(props) {
                 </SpLogin>
               ) : null}
               <SpLogin onChange={handleChooseDeliveryAddress}>
-                <SpCell className='goods-info-sku__cell' title={$t('ca46254d.dd5bc1')} isLink>
-                  <Text className='goods-info-sku__value'>
+                <SpCell
+                  className='goods-info-sku__cell goods-info-sku__cell--address'
+                  title={$t('ca46254d.dd5bc1')}
+                  isLink
+                >
+                  <View className='goods-info-sku__address'>
                     {deliveryAddressLine || $t('ca46254d.708c9d')}
-                  </Text>
+                  </View>
                 </SpCell>
               </SpLogin>
             </View>
