@@ -365,6 +365,11 @@ export default class GoodsBuyPanel extends Component {
       if (marketing === 'group') {
         const { groups_activity_id } = info.activity_info
         url += `&type=${marketing}&group_id=${groups_activity_id}`
+        // 参团进详情时路由带 team_id，结算需带上才是加入已有团而非新开团
+        const { team_id } = getCurrentInstance()?.router?.params || {}
+        if (team_id) {
+          url += `&team_id=${team_id}`
+        }
       } else if (marketing === 'seckill' || marketing === 'limited_time_sale') {
         const { seckill_id } = info.activity_info
         const { ticket } = await api.item
