@@ -57,7 +57,7 @@ class MyGroupList extends Component {
 
     const { list, total_count: total } = await api.group.myGroupList(params)
     list.forEach((t) => {
-      // 老数据可能没有 pics，且既有 JSON 字符串数组也有单个地址
+      // 老数据可能没有 pics，且既有 JSON 字符串数组也有单个地址，统一成数组供渲染
       t.pics = parsePics(t.pics)
       if (t.remaining_time > 0) {
         t.remaining_time_obj = calcTimer(t.remaining_time)
