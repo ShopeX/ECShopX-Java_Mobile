@@ -14,6 +14,29 @@ import api from '@/api'
 import { useTranslation, $t } from '@/i18n'
 import './comp-buytoolbar.scss'
 
+/** BUY_TOOL_BTNS 的 `key` → i18n 文案键（与 consts 中文一致） */
+const BUY_TOOLBAR_TITLE_I18N = {
+  notice: '91cdd6e0.46a6b2',
+  subscribe: '91cdd6e0.6a26cf',
+  addcart: '91cdd6e0.62d369',
+  fastbuy: '4d1e9bfe.5fd2f9',
+  gift: '91cdd6e0.235979',
+  activity_will_start: '91cdd6e0.689272',
+  activity_fast_buy: '4d1e9bfe.d8a40b',
+  activity_buy: '4d1e9bfe.5fd2f9',
+  activity_group_buy: '4d1e9bfe.ccb0dd',
+  exchange: '4d1e9bfe.525bb2',
+  exchange_point: '4d1e9bfe.525bb2',
+  only_show: '91cdd6e0.820df2',
+  nostore: '91cdd6e0.7cfe76',
+  share: '91cdd6e0.e2829e'
+}
+
+function buyToolbarBtnTitle(item) {
+  const k = BUY_TOOLBAR_TITLE_I18N[item.key]
+  return k ? $t(k) : item.title
+}
+
 function CompGoodsBuyToolbar(props) {
   useTranslation()
   console.log('BUY_TOOL_BTNS', BUY_TOOL_BTNS)
@@ -30,6 +53,7 @@ function CompGoodsBuyToolbar(props) {
   const activePresaleView = presaleView || info?.presaleView
   const currentSku = !info?.nospec ? selectedSku : null
   const stock = currentSku ? currentSku.store : info?.store
+  const noticeItemId = currentSku ? currentSku.itemId : info?.itemId
   const { cartCount = 0 } = useSelector((state) => state.cart)
   const { favs = [] } = useSelector((state) => state.user)
   const $instance = getCurrentInstance() || {}
@@ -205,15 +229,20 @@ function CompGoodsBuyToolbar(props) {
         showToast(errText || $t('c10653e1.a00124'))
       }
     } else if (key == 'notice') {
-      const { subscribe } = info
-      if (subscribe) return false
+      if (!currentSku && info.subscribe) return false
 
       if (isWeb) {
         showToast($t('21544271.a793a0'))
         return
       }
 
-      await api.user.subscribeGoods(info.itemId, {
+      if (currentSku) {
+        const { user_id: subscribed } = await api.user.isSubscribeGoods(noticeItemId, {
+          distributor_id: subscribeDistributorId
+        })
+        if (subscribed) return false
+      }
+      await api.user.subscribeGoods(noticeItemId, {
         distributor_id: subscribeDistributorId
       })
       const { template_id } = await api.user.newWxaMsgTmpl({
@@ -289,7 +318,7 @@ function CompGoodsBuyToolbar(props) {
                 className={classNames('btn-item', `btn-${item.btnStatus}`)}
                 key={`btn-item__${index}`}
               >
-                {item.title}
+                {buyToolbarBtnTitle(item)}
               </View>
             )
           } else {
@@ -313,11 +342,11 @@ function CompGoodsBuyToolbar(props) {
                         color='#ffffff'
                       />
                       <Text className='presale-deposit-btn__label'>
-                        {item.title}
+                        {buyToolbarBtnTitle(item)}
                       </Text>
                     </View>
                   ) : (
-                    item.title
+                    buyToolbarBtnTitle(item)
                   )}
                 </View>
               </SpLogin>

@@ -104,7 +104,7 @@ function SpSkuSelect(props) {
     setState((draft) => {
       draft.subscribed = !!info?.subscribe
     })
-  }, [info])
+  }, [info, open])
 
   // 小程序：无库存 SKU 查询是否已订阅到货通知
   useEffect(() => {
@@ -148,7 +148,8 @@ function SpSkuSelect(props) {
       const key = item.specItem.map((spec) => spec.specId).join('_')
       skuDictRef.current[key] = item
     })
-    const targetSpecItem = selectProductSku(info, selectedSku)
+    // 与 PDP 共享默认规格规则，保留用户已选择的在售规格。
+    const targetSpecItem = selectProductSku(info, selectedSku || curItem)
 
     let selection = Array(skuList.length).fill(null)
     if (targetSpecItem) {

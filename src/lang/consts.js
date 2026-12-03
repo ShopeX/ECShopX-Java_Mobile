@@ -12,7 +12,8 @@ const i18n = {
   zhtw: '繁體中文',
   ar: 'العربية',
   ja: '日本語',
-  ru: 'Русский'
+  ru: 'Русский',
+  ko: '한국어'
 }
 
 export default i18n
