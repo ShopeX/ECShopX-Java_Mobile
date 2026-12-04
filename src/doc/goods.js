@@ -217,7 +217,7 @@ export const ITEM_LIST_GOODS = {
   svipPrice: ({ svip_price }) => svip_price / 100, // svip价格
 
   // is_fav: ({ item_id }) => Boolean(favs[item_id]),
-  store: 'store',
+  store: presale.pickListStore,
   // isPrescription: 'is_prescription',
   medicineData: 'medicine_data',
   isMedicine: 'is_medicine',
@@ -566,7 +566,7 @@ export const WGT_SPEEDKILL_GOODS = {
   goodsId: 'goods_id',
   itemId: 'item_id',
   itemName: 'item_name',
-  store: 'store',
+  store: presale.pickListStore,
   originalPrice: 'market_price',
   distributorId: 'distributor_id',
   pic: ({ pics, main_img }) => main_img || pics[0] || '',

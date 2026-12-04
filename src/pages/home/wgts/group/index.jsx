@@ -6,13 +6,15 @@ import React, { useState, useEffect, useMemo, useContext } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { SpImage } from '@/components'
+import SpTag from '@/components/sp-tag/index'
 import {
   classNames,
   styleNames,
   linkPage,
   pickBy,
   getDistributorId,
-  getCurrencySymbol
+  getCurrencySymbol,
+  getPresaleTagI18nKey
 } from '@/utils'
 import doc from '@/doc'
 import api from '@/api'
@@ -185,6 +187,16 @@ export default function WgtGroup(props) {
                   <View className='wgt-group__activity-item-title'>
                     {item.itemName || item.title}
                   </View>
+                  {item.presaleFlag ? (
+                    <SpTag
+                      type='presale'
+                      label={$t(
+                        getPresaleTagI18nKey(
+                          item.presale?.tagType || item.presale?.presaleView?.mode || 'full'
+                        )
+                      )}
+                    />
+                  ) : null}
                   <View className='wgt-group__activity-item-price'>
                     <Text className='wgt-group__activity-item-price__activity_name'>
                       {$t('568eb830.35a576')}

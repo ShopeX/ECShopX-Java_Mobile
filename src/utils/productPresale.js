@@ -171,7 +171,8 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
       payPhase = 'ended'
     }
 
-    const depositAmountCents = Math.max(0, toNumber(apiPresale.deposit_amount) ?? 0)
+    // 商详/规格弹层定金展示：接口在 presale.presale_tail_fee（分），不用 deposit_amount
+    const depositAmountCents = Math.max(0, toNumber(apiPresale.presale_tail_fee) ?? 0)
     const deliveryText = resolvePresaleDeliveryText(apiPresale)
 
     const ruleContent = String(apiPresale.rule_content ?? apiPresale.refund_rule ?? '').trim()
@@ -205,7 +206,7 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
   const payEndAt = toTimestamp(info.pay_end_time)
   const payPhase = resolvePresalePayPhase(payStartAt, payEndAt, nowMs)
 
-  const depositAmountCents = Math.max(0, toNumber(info.deposit_amount) ?? 0)
+  const depositAmountCents = Math.max(0, toNumber(info.presale_tail_fee) ?? 0)
 
   const deliveryText = resolvePresaleDeliveryText(info)
 

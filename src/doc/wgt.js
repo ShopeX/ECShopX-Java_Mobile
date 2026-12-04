@@ -1,5 +1,6 @@
 import { formatTime } from '@/utils'
 import { GOODS_DETAIL_PROMOTION_TAG } from './goods'
+import { pickListStore, WGT_GOODS_PRESALE } from './presale'
 
 export const STORECLASSIFY_SELECT = {
   title: 'category_name',
@@ -102,7 +103,7 @@ export const WGTGOODSITEM = {
   goodsId: 'goods_id',
   itemId: 'item_id',
   itemName: 'item_name',
-  store: 'store',
+  store: pickListStore,
   originalPrice: 'market_price',
   distributorId: 'distributor_id',
   pic: ({ pics, main_img }) => main_img || pics[0] || '',
@@ -174,7 +175,8 @@ export const WGTGOODSITEM = {
   },
   discount_var: ({ discount_rate }) =>
     discount_rate ? String((discount_rate / 10).toFixed(1)) : null,
-  regionauthId: 'regionauth_id'
+  regionauthId: 'regionauth_id',
+  ...WGT_GOODS_PRESALE
   //   goods_id: "957"
   // item_id: "957"
   // item_name: "清润蓝矿物皂(新老包装)"

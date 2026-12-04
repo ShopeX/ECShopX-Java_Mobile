@@ -572,6 +572,13 @@ function pickPresaleStock(stock, presaleStock) {
   return presaleStock != null && presaleStock !== '' ? Number(presaleStock) : stock
 }
 
+/** 列表/挂件：预售库存读 presale.presale_stock_total，不用 store */
+export function pickListStore(raw) {
+  if (!presaleFlag(raw)) return raw.store
+  const total = extractItemPresale(raw)?.presale_stock_total
+  return total != null && total !== '' ? Number(total) : 0
+}
+
 /** 商详根级 store：预售用 presale_stock，普通商品仍用 store */
 export function pickDetailStore(raw) {
   if (!presaleFlag(raw)) return raw.store

@@ -7,13 +7,15 @@ import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useSelector } from 'react-redux'
 import { View, Text } from '@tarojs/components'
 import { SpImage, SpPoint } from '@/components'
+import SpTag from '@/components/sp-tag/index'
 import {
   classNames,
   styleNames,
   linkPage,
   pickBy,
   getDistributorId,
-  getCurrencySymbol
+  getCurrencySymbol,
+  getPresaleTagI18nKey
 } from '@/utils'
 import { getBrowseHistoryList } from '@/utils/browseHistory'
 import doc from '@/doc'
@@ -231,6 +233,17 @@ export default function WgtGoods(props) {
                   <View className='wgt-goods__activity-item-title'>
                     {item.itemName || item.title}
                   </View>
+                  {item.presaleFlag ? (
+                    <SpTag
+                      className='wgt-goods__activity-item-presale'
+                      type='presale'
+                      label={$t(
+                        getPresaleTagI18nKey(
+                          item.presale?.tagType || item.presale?.presaleView?.mode || 'full'
+                        )
+                      )}
+                    />
+                  ) : null}
                   {isPointsmallItems ? (
                     <View className='wgt-goods__activity-item-point'>
                       <SpPoint value={item.point ?? item.point_exchange ?? 0} />
