@@ -12,12 +12,12 @@ import './comp-goods.scss'
 
 function CompGoods(props) {
   useTranslation()
-  const { children, info, isPlatformStoreBuy = false } = props
+  const { children, info } = props
   if (!info) {
     return null
   }
 
-  const display = resolveDianwuGoodsDisplay(info, isPlatformStoreBuy)
+  const display = resolveDianwuGoodsDisplay(info)
   const showInventory = display.showStore || display.showCloud
 
   return (

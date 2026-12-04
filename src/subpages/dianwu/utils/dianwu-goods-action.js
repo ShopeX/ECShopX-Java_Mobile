@@ -10,6 +10,12 @@ export function isDianwuStoreInventoryEnabled(item) {
   return v === false || v === 0 || v === '0' || v === 'false'
 }
 
+/** 该商品库存规则是否勾选仓库库存 */
+export function isDianwuOfflineWarehouseEnabled(item) {
+  const v = item?.offlineWarehouseEnabled
+  return v === true || v === 1 || v === '1' || v === 'true'
+}
+
 function toStockNum(val) {
   const n = Number(val)
   return Number.isFinite(n) ? n : 0
@@ -22,7 +28,7 @@ function resolvePlatformStockNum(item) {
   return toStockNum(item.platformStore)
 }
 
-/** BBC（platform）只认门店库存，不展示/不依据云仓 */
+/** BBC（platform）只认门店库存，不展示/不依据仓库库存 */
 function resolveBbcStoreOnlyDisplay(storeStock) {
   return {
     showStore: true,
@@ -33,42 +39,27 @@ function resolveBbcStoreOnlyDisplay(storeStock) {
 }
 
 /**
+ * store=门店库存，platformStore=仓库库存。
+ * offlineWarehouseEnabled 为 true 时两种库存都能卖，展示两个库存数。
  * @param {object} item pickBy(GOODS_ITEM)
- * @param {boolean} isPlatformStoreBuy 门店 is_platform_store_buy
  */
-export function resolveDianwuGoodsDisplay(item, isPlatformStoreBuy) {
+export function resolveDianwuGoodsDisplay(item) {
   const storeStock = toStockNum(item?.store)
   const platformStock = resolvePlatformStockNum(item)
   const storeInventoryEnabled = isDianwuStoreInventoryEnabled(item)
+  const offlineWarehouseEnabled = isDianwuOfflineWarehouseEnabled(item)
 
-  // BBC：云仓不参与展示，只显示门店库存
   if (VERSION_PLATFORM) {
     return resolveBbcStoreOnlyDisplay(storeStock)
   }
 
-  if (isPlatformStoreBuy) {
-    if (storeInventoryEnabled) {
-      return {
-        showStore: true,
-        showCloud: platformStock != null,
-        storeValue: storeStock,
-        cloudValue: platformStock != null ? platformStock : 0
-      }
-    }
-    return {
-      showStore: false,
-      showCloud: true,
-      storeValue: 0,
-      cloudValue: platformStock != null ? platformStock : storeStock
-    }
-  }
-
   if (storeInventoryEnabled) {
+    const showCloud = offlineWarehouseEnabled && platformStock != null
     return {
       showStore: true,
-      showCloud: false,
+      showCloud,
       storeValue: storeStock,
-      cloudValue: 0
+      cloudValue: showCloud ? platformStock : 0
     }
   }
 
@@ -76,70 +67,65 @@ export function resolveDianwuGoodsDisplay(item, isPlatformStoreBuy) {
     showStore: false,
     showCloud: true,
     storeValue: 0,
-    cloudValue: storeStock
+    cloudValue: offlineWarehouseEnabled
+      ? platformStock != null
+        ? platformStock
+        : storeStock
+      : storeStock
   }
 }
 
 /**
+ * 加入收银：门店库存 > 0。
+ * 立即购买：门店库存卖完，且允许卖仓库库存、仓库库存 > 0。
  * @param {object} item
- * @param {boolean} isPlatformStoreBuy
  */
-export function resolveDianwuGoodsActions(item, isPlatformStoreBuy) {
+export function resolveDianwuGoodsActions(item) {
   const storeStock = toStockNum(item?.store)
   const platformStock = resolvePlatformStockNum(item)
   const storeInventoryEnabled = isDianwuStoreInventoryEnabled(item)
+  const offlineWarehouseEnabled = isDianwuOfflineWarehouseEnabled(item)
+  const warehouseStock = platformStock != null ? platformStock : 0
 
-  let addToCashier = false
-  let buyNow = false
-
-  // BBC：不看 isTotalStore / 云仓，仅门店库存 > 0 显示「加入收银」
   if (VERSION_PLATFORM) {
-    if (storeStock > 0) {
-      addToCashier = true
+    return {
+      addToCashier: storeStock > 0,
+      buyNow: false
     }
-    return { addToCashier, buyNow }
   }
 
-  if (isPlatformStoreBuy) {
-    if (storeInventoryEnabled) {
-      if (storeStock > 0) {
-        addToCashier = true
-      } else if (platformStock != null && platformStock > 0) {
-        buyNow = true
-      }
-    } else if (platformStock != null && platformStock > 0) {
-      buyNow = true
+  if (storeInventoryEnabled) {
+    return {
+      addToCashier: storeStock > 0,
+      buyNow: storeStock <= 0 && offlineWarehouseEnabled && warehouseStock > 0
     }
-  } else if (storeInventoryEnabled) {
-    if (storeStock > 0) {
-      addToCashier = true
-    }
-  } else if (storeStock > 0) {
-    buyNow = true
   }
 
-  return { addToCashier, buyNow }
+  return {
+    addToCashier: false,
+    buyNow: offlineWarehouseEnabled
+      ? (platformStock != null ? platformStock : storeStock) > 0
+      : storeStock > 0
+  }
 }
 
 /**
  * @param {object} item
- * @param {boolean} isPlatformStoreBuy
  */
-export function isDianwuGoodsDisabled(item, isPlatformStoreBuy) {
-  const { addToCashier, buyNow } = resolveDianwuGoodsActions(item, isPlatformStoreBuy)
+export function isDianwuGoodsDisabled(item) {
+  const { addToCashier, buyNow } = resolveDianwuGoodsActions(item)
   return !addToCashier && !buyNow
 }
 
 /**
- * 立即下单弹窗可售上限，与列表「云仓」展示口径一致。
+ * 立即购买弹窗可售上限，与列表「仓库库存」展示口径一致。
  * @param {object} item
- * @param {boolean} isPlatformStoreBuy
  * @returns {number}
  */
-export function resolveDianwuPlatformOrderMaxStock(item, isPlatformStoreBuy) {
-  const { buyNow } = resolveDianwuGoodsActions(item, isPlatformStoreBuy)
+export function resolveDianwuPlatformOrderMaxStock(item) {
+  const { buyNow } = resolveDianwuGoodsActions(item)
   if (!buyNow) return 0
-  const display = resolveDianwuGoodsDisplay(item, isPlatformStoreBuy)
+  const display = resolveDianwuGoodsDisplay(item)
   if (display.showCloud) {
     return display.cloudValue
   }

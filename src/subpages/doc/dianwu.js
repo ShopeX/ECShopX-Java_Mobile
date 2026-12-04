@@ -22,7 +22,10 @@ export const GOODS_ITEM = {
   isPrescription: 'is_prescription',
   isMedicine: 'is_medicine',
   platformStore: 'platform_store',
-  isTotalStore: 'is_total_store'
+  isTotalStore: 'is_total_store',
+  /** 库存规则是否勾选仓库库存（原列表级 is_platform_store_buy） */
+  offlineWarehouseEnabled: ({ offline_warehouse_enabled: value }) =>
+    value === true || value === 1 || value === '1' || value === 'true'
 }
 
 export const CART_GOODS_ITEM = {
