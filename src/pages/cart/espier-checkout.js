@@ -91,6 +91,29 @@ function getMaxPointByReceiptType(receiptType, maxPoint, maxPointZiti, maxPointM
   return maxPoint
 }
 
+/** 余额支付校验/底栏实付：预售优先 presale_payable_fee（分），否则 total_fee */
+function resolveCheckoutPayableCents(presaleCheckout, totalFeeCents) {
+  if (!presaleCheckout?.isPresaleCheckout) {
+    return totalFeeCents
+  }
+  if (presaleCheckout.presalePayableCents != null) {
+    const n = Number(presaleCheckout.presalePayableCents)
+    if (Number.isFinite(n)) {
+      return n
+    }
+  }
+  const isTailCheckout = presaleCheckout.payNode === 'tail'
+  const isDepositCheckout =
+    presaleCheckout.presaleMode === 'deposit' && presaleCheckout.payNode !== 'tail'
+  if (isTailCheckout && presaleCheckout.tailPayableCents != null) {
+    return presaleCheckout.tailPayableCents
+  }
+  if (isDepositCheckout && presaleCheckout.depositPayableCents != null) {
+    return presaleCheckout.depositPayableCents
+  }
+  return totalFeeCents
+}
+
 function CartCheckout(props) {
   const { i18n } = useTranslation()
   const $instance = getCurrentInstance() || {}
@@ -381,8 +404,9 @@ function CartCheckout(props) {
     }
     console.log('trade params:', params)
     if (params.pay_type === 'deposit') {
-      // 验证余额额度是否可用
-      if (userInfo.deposit < totalInfo.total_fee / 100) {
+      // 验证余额额度是否可用（预售按 presale_payable_fee，非预售按 total_fee）
+      const balanceCheckCents = resolveCheckoutPayableCents(presaleCheckout, totalInfo.total_fee)
+      if (userInfo.deposit < balanceCheckCents / 100) {
         const { confirm } = await Taro.showModal({
           content: $t('edc703ce.de4d2f'),
           cancelText: $t('61e2d21a.625fb2'),
@@ -1479,26 +1503,7 @@ function CartCheckout(props) {
   const isTailCheckout = isPresaleCheckoutActive && presaleCheckout?.payNode === 'tail'
   // 合计：始终用 total_fee（定金阶段运费一般为 0）
   const orderTotalCents = totalInfo.total_fee
-  const resolveCheckoutPayableCents = () => {
-    if (!isPresaleCheckoutActive) {
-      return totalInfo.total_fee
-    }
-    // 优先 presale_payable_fee（含积分抵扣后实付，允许为 0）
-    if (presaleCheckout?.presalePayableCents != null) {
-      const n = Number(presaleCheckout.presalePayableCents)
-      if (Number.isFinite(n)) {
-        return n
-      }
-    }
-    if (isTailCheckout && presaleCheckout?.tailPayableCents != null) {
-      return presaleCheckout.tailPayableCents
-    }
-    if (isDepositCheckout && presaleCheckout?.depositPayableCents != null) {
-      return presaleCheckout.depositPayableCents
-    }
-    return totalInfo.total_fee
-  }
-  const payableCents = resolveCheckoutPayableCents()
+  const payableCents = resolveCheckoutPayableCents(presaleCheckout, totalInfo.total_fee)
   const presaleItemPayableCents =
     presaleCheckout?.presalePayableCents != null
       ? Number(presaleCheckout.presalePayableCents)
