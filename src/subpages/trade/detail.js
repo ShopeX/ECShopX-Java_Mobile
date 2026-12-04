@@ -721,6 +721,25 @@ function TradeDetail(props) {
   // 待付尾款：头部展示支付时间区间，价格区展示「定金（已付）/尾款」
   const isTailPayStage =
     isPresaleOrder && presalePayNode === 'tail' && info?.orderStatus === 'NOTPAY'
+
+  // 取消弹窗的预售退款说明（ECX-11636）：金额与能否退仍以服务端为准
+  const presaleCancelTip = (() => {
+    if (!isPresaleOrder || isFullPresaleOrder) return ''
+    const refundable = info?.presale?.depositRefundable === true
+    if (info?.orderStatus === 'NOTPAY') {
+      if (presalePayNode === 'deposit') return ''
+      if (presalePayNode !== 'tail') return ''
+      const tailPayState = info?.presale?.tailPayState || ''
+      // 未进尾款期：按退款矩阵一律退定金
+      if (tailPayState === 'before') return $t('c10653e1.a00130')
+      if (tailPayState === 'after') return ''
+      return refundable ? $t('c10653e1.a00130') : $t('c10653e1.a00131')
+    }
+    if (info?.orderStatus === 'PAYED') {
+      return refundable ? $t('c10653e1.a00132') : $t('c10653e1.a00133')
+    }
+    return ''
+  })()
   // 定金（已付）：节点总额含积分/储值抵扣，与「合计」口径一致
   const presaleDepositCents =
     Number(info?.presale?.depositAmountCents ?? presaleDepositNode?.amount) || 0
@@ -1370,6 +1389,7 @@ function TradeDetail(props) {
 
       <CompTradeCancel
         isOpened={openCancelTrade}
+        tip={presaleCancelTip}
         onClose={() => {
           setState((draft) => {
             draft.openCancelTrade = false

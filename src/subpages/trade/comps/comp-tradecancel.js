@@ -3,7 +3,7 @@
  * See LICENSE file for license details.
  */
 import React from 'react'
-import { View } from '@tarojs/components'
+import { Text, View } from '@tarojs/components'
 import { AtButton, AtTextarea } from 'taro-ui'
 import { useImmer } from 'use-immer'
 import { SpFloatLayout } from '@/components'
@@ -17,7 +17,7 @@ const initialState = {
 }
 function CompTradeCancel(props) {
   useTranslation()
-  const { isOpened, onClose, onConfirm } = props
+  const { isOpened, onClose, onConfirm, tip } = props
   const [state, setState] = useImmer(initialState)
   const { reasonIndex, otherReason } = state
   const reasonList = [
@@ -55,6 +55,11 @@ function CompTradeCancel(props) {
       }
     >
       <View>
+        {tip ? (
+          <View className='presale-cancel-tip'>
+            <Text className='presale-cancel-tip__text'>{tip}</Text>
+          </View>
+        ) : null}
         <View className='reason-list'>
           {reasonList.map((item, index) => (
             <View
@@ -95,6 +100,7 @@ CompTradeCancel.options = {
 
 CompTradeCancel.defaultProps = {
   isOpened: false,
+  tip: '',
   onClose: () => {},
   onConfirm: () => {}
 }

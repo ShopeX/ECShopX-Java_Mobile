@@ -44,6 +44,8 @@ const ORDER_PRESALE = {
   isPresaleOrder: ({ is_presale_order }) => Boolean(is_presale_order),
   presaleMode: ({ presale_type }) => normalizePresaleMode(presale_type) || 'deposit',
   payNode: ({ presale_pay_node }) => presale_pay_node || '',
+  /** 定金是否可退（快照）；缺省按不可退 */
+  depositRefundable: ({ deposit_refundable }) => deposit_refundable === true,
   statusBadge: ({ status_badge }) => status_badge || '',
   canPayTail: ({ can_pay_tail }) => can_pay_tail === true || can_pay_tail === 1,
   balancePayRangeText: 'balance_pay_time_text',
@@ -519,6 +521,7 @@ export function mergePresaleDetailForOrder(orderInfo = {}, presaleDetail) {
     order_class: base.order_class || 'presale',
     presale_type: detail.presale_type || base.presale_type,
     presale_pay_node: payNode,
+    deposit_refundable: detail.deposit_refundable === true,
     can_pay_tail: canPayTail,
     flow_steps: buildPresaleFlowSteps(detail, nodeModel),
     status_badge: statusBadge,

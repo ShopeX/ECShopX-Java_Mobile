@@ -4311,5 +4311,9 @@
   "c10653e1.a00124": "Complete subscription notification in mini-program",
   "c10653e1.a00125": "Cancel presale launch notification?",
   "c10653e1.a00126": "Deposit terms",
+  "c10653e1.a00130": "The paid deposit will be refunded to the original payment channel once the merchant approves the cancellation.",
+  "c10653e1.a00131": "The deposit of this order is not refundable and will not be returned after cancellation.",
+  "c10653e1.a00132": "All paid amounts (deposit and final payment) will be refunded to the original payment channel once the merchant approves the cancellation.",
+  "c10653e1.a00133": "Only the final payment will be refunded after cancellation; the deposit is not refundable.",
   "c10653e1.a00127": "Deposits are non-refundable except for merchant-related reasons. Please confirm before paying."
 }
