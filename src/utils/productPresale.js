@@ -148,6 +148,7 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
     mode: 'deposit',
     payPhase: 'active',
     depositAmountCents: 0,
+    tailAmountCents: 0,
     payStartAt: null,
     payEndAt: null,
     balanceStartAt: null,
@@ -171,8 +172,9 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
       payPhase = 'ended'
     }
 
-    // 商详/规格弹层定金展示：接口在 presale.presale_tail_fee（分），不用 deposit_amount
-    const depositAmountCents = Math.max(0, toNumber(apiPresale.presale_tail_fee) ?? 0)
+    // 商详/列表定金：presale_deposit_fee（分）；尾款：presale_tail_fee（分）
+    const depositAmountCents = Math.max(0, toNumber(apiPresale.presale_deposit_fee) ?? 0)
+    const tailAmountCents = Math.max(0, toNumber(apiPresale.presale_tail_fee) ?? 0)
     const deliveryText = resolvePresaleDeliveryText(apiPresale)
 
     const ruleContent = String(apiPresale.rule_content ?? apiPresale.refund_rule ?? '').trim()
@@ -183,6 +185,7 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
       mode,
       payPhase,
       depositAmountCents,
+      tailAmountCents,
       payStartAt,
       payEndAt,
       balanceStartAt: toTimestamp(apiPresale.tail_start ?? apiPresale.balance_start_time),
@@ -206,7 +209,8 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
   const payEndAt = toTimestamp(info.pay_end_time)
   const payPhase = resolvePresalePayPhase(payStartAt, payEndAt, nowMs)
 
-  const depositAmountCents = Math.max(0, toNumber(info.presale_tail_fee) ?? 0)
+  const depositAmountCents = Math.max(0, toNumber(info.presale_deposit_fee) ?? 0)
+  const tailAmountCents = Math.max(0, toNumber(info.presale_tail_fee) ?? 0)
 
   const deliveryText = resolvePresaleDeliveryText(info)
 
@@ -218,6 +222,7 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
     mode,
     payPhase,
     depositAmountCents,
+    tailAmountCents,
     payStartAt,
     payEndAt,
     balanceStartAt: toTimestamp(info.balance_start_time),
