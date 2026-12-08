@@ -4,6 +4,9 @@
  */
 @import '@/style/imports';
 
+// 搜索栏区高度：searchBar padding(5+5) + SpSearchBar
+$shop-goods-search-height: $searchbar-height + 10px !default;
+
 .page-distribution-shop {
   background: $color-bg-gray;
   .at-search-bar__action {
@@ -23,7 +26,8 @@
     padding: 10px 30px;
     box-sizing: border-box;
     &__scroll {
-      height: calc(100% - 30px);
+      // 固定可视高度，否则 ScrollView 被内容撑开，onScrollToLower 不会触发翻页
+      @include page-scroll($shop-goods-search-height, 0);
     }
     .shop-goods-item {
       margin-bottom: 30px;
