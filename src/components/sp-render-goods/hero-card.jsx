@@ -91,7 +91,7 @@ function SpGoodsHeroCard(props) {
                 type={tag.type}
               />
             ))}
-            {info.couponList?.map((tag, index) => (
+            {(Array.isArray(info.couponList) ? info.couponList : []).map((tag, index) => (
               <SpTag
                 key={`coupon-${tag.coupon_id || tag.discount_rule || index}`}
                 label={tag.discount_rule}

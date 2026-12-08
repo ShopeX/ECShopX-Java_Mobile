@@ -592,7 +592,7 @@ export const WGT_SPEEDKILL_GOODS = {
         : null
     return group
   },
-  couponList: ({ kaquan_list }) => kaquan_list || [],
+  couponList: ({ kaquan_list }) => Array.isArray(kaquan_list) ? kaquan_list : kaquan_list?.list || [],
   score: 'score',
   memberPreference: 'memberpreference_activity',
   spu_var: 'goods_bn',
