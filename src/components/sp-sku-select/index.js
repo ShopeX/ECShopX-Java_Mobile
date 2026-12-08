@@ -550,7 +550,12 @@ function SpSkuSelect(props) {
   // 定金预售底栏展示「定金 + 定金金额」，而不是商品金额
   const presaleView = info?.presale?.presaleView
   const isDepositPresale = !!presaleView?.isPresale && presaleView.mode === 'deposit'
-  const depositCents = Number(presaleView?.depositAmountCents) || 0
+  const sku = curItem || selectedSku
+  const depositCents = !isDepositPresale
+    ? 0
+    : !info?.nospec && sku
+    ? Math.max(0, Number(sku.presaleDepositFeeCents) || 0)
+    : Math.max(0, Number(presaleView?.depositAmountCents) || 0)
   const priceSource = curItem || info
   const activityPrice = Number(priceSource?.activityPrice)
   const footerPrice = !Number.isNaN(activityPrice) && activityPrice > 0 ? activityPrice : priceSource?.price

@@ -172,7 +172,7 @@ export function resolveProductPresaleView(payload, nowMs = Date.now()) {
       payPhase = 'ended'
     }
 
-    // 商详/列表定金：presale_deposit_fee（分）；尾款：presale_tail_fee（分）
+    // 列表等场景：presale 上的定金/尾款（多规格商详在页面内按 spec_items 覆盖）
     const depositAmountCents = Math.max(0, toNumber(apiPresale.presale_deposit_fee) ?? 0)
     const tailAmountCents = Math.max(0, toNumber(apiPresale.presale_tail_fee) ?? 0)
     const deliveryText = resolvePresaleDeliveryText(apiPresale)

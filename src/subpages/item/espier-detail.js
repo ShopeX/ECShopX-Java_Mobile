@@ -668,8 +668,23 @@ function EspierDetail(props) {
     if (!rawDetail) {
       return info?.presale?.presaleView || resolveProductPresaleView(null)
     }
-    return resolveProductPresaleView(rawDetail)
-  }, [rawDetail, info])
+    const view = resolveProductPresaleView(rawDetail)
+    if (!view.isPresale) return view
+    // 商详只展示定金：单规格 presale.presale_deposit_fee，多规格 spec_items.presale_deposit_fee
+    let depositCents = 0
+    if (info?.nospec) {
+      depositCents = Number(rawDetail.presale?.presale_deposit_fee) || 0
+    } else {
+      const row =
+        rawDetail.spec_items?.find((s) => String(s.item_id) === String(curItem?.itemId)) ||
+        rawDetail.spec_items?.[0]
+      depositCents = Number(row?.presale_deposit_fee) || 0
+    }
+    return {
+      ...view,
+      depositAmountCents: Math.max(0, depositCents)
+    }
+  }, [rawDetail, info?.nospec, curItem?.itemId, info])
 
   const showPresaleUi =
     presaleView?.isPresale && info && !ACTIVITY_LIST()[info.activityType]

@@ -522,7 +522,8 @@ export const ESPIER_DETAIL_GOODS_INFO = {
       svipPrice: ({ svip_price }) => svip_price / 100, // svip价格
       packagePrice: ({ package_price }) => package_price / 100, // 组合价
       startNum: 'start_num', // 起订量
-      customSpecId: 'custom_spec_id' //拼接规格id
+      customSpecId: 'custom_spec_id', //拼接规格id
+      presaleDepositFeeCents: 'presale_deposit_fee'
     })
   },
   intro: 'intro',
