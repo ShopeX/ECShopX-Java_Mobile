@@ -385,7 +385,12 @@ function EspierDetail(props) {
     })
 
     // 进入详情页算一次浏览，写入本地浏览记录（最多 10 条）
-    saveBrowseItem({ ...data, distributorId: data.distributorId ?? dtid })
+    saveBrowseItem({
+      ...data,
+      distributorId: data.distributorId ?? dtid,
+      presale: itemDetail?.presale,
+      is_presale: itemDetail?.presale?.is_presale
+    })
 
     if (imgs.length > 1) {
       getMultipleImageInfo(imgs)
