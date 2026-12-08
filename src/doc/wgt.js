@@ -146,7 +146,7 @@ export const WGTGOODSITEM = {
   },
   platformLimitedTimeSaleStartTime: 'platform_limited_time_sale_start_time',
   platformLimitedTimeSaleEndTime: 'platform_limited_time_sale_end_time',
-  couponList: ({ kaquan_list }) => kaquan_list || [],
+  couponList: ({ kaquan_list }) => Array.isArray(kaquan_list) ? kaquan_list : kaquan_list?.list || [],
   score: 'score',
   memberPreference: 'memberpreference_activity',
   spu_var: 'goods_bn',
