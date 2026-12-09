@@ -740,10 +740,11 @@ function TradeDetail(props) {
     }
     return ''
   })()
-  // 定金（已付）：节点总额含积分/储值抵扣，与「合计」口径一致
-  const presaleDepositCents =
-    Number(info?.presale?.depositAmountCents ?? presaleDepositNode?.amount) || 0
-  const presaleTailCents = Number(info?.presale?.tailAmountCents ?? presaleTailNode?.amount) || 0
+  // 定金/尾款展示统一用 nodes.cash_payable（合并后为 depositPayableCents / tailPayableCents）
+  const presaleDepositCashCents =
+    Number(info?.presale?.depositPayableCents ?? presaleDepositNode?.cashPayable) || 0
+  const presaleTailCashCents =
+    Number(info?.presale?.tailPayableCents ?? presaleTailNode?.cashPayable) || 0
   // 「发货/自提」步骤没有后端节点，阶段统一按订单状态判断（待发货时不要因为
   // presaleDetail.progress.current = delivery_or_ziti 而误判为已发货）
   const presaleShipped = info?.orderStatus === 'WAIT_BUYER_CONFIRM' || info?.orderStatus === 'DONE'
@@ -764,8 +765,11 @@ function TradeDetail(props) {
     const isTailStep = step?.key === 'tail' || step?.key === 'balance'
     const isShipStep = step?.key === 'ship' || step?.key === 'delivery'
     const node = isDepositStep ? presaleDepositNode : isTailStep ? presaleTailNode : null
-    // 已付金额取节点总额（含积分/储值抵扣），与「合计」口径一致
-    const paidCents = isDepositStep ? presaleDepositCents : isTailStep ? presaleTailCents : 0
+    const paidCents = isDepositStep
+      ? presaleDepositCashCents
+      : isTailStep
+        ? presaleTailCashCents
+        : 0
     const paid =
       Boolean(node?.paid) ||
       step?.payStatus === 'PAYED' ||
@@ -816,20 +820,19 @@ function TradeDetail(props) {
     return <View className='trade-price-presale'>{rows}</View>
   }
 
-  /** 预售价格区：定金/尾款如实按节点展示总额、积分/储值抵扣、现金实付 */
+  /** 预售价格区（NOTPAY）：主金额用 cash_payable，抵扣分项单独展示 */
   const renderPresalePriceRows = () => {
     if (!isPresaleOrder || isFullPresaleOrder || info?.orderStatus !== 'NOTPAY') return null
     const node = isTailPayStage ? presaleTailNode : presaleCurrentNode || presaleDepositNode
     if (!node) {
-      // 节点缺失时回退原平铺字段
       if (isTailPayStage) {
         return (
           <View className='trade-price-presale'>
-            {presaleDepositCents > 0
-              ? renderPresalePriceCell($t('34d31722.a26182'), presaleDepositCents)
+            {presaleDepositCashCents > 0
+              ? renderPresalePriceCell($t('34d31722.a26182'), presaleDepositCashCents)
               : null}
-            {presaleTailCents > 0
-              ? renderPresalePriceCell($t('34d31722.ef2eb5'), presaleTailCents)
+            {presaleTailCashCents > 0
+              ? renderPresalePriceCell($t('34d31722.ef2eb5'), presaleTailCashCents)
               : null}
           </View>
         )
@@ -840,18 +843,14 @@ function TradeDetail(props) {
 
     const pointFee = Number(node.pointFee) || 0
     const storedFee = Number(node.storedFee) || 0
-    const amount = Number(node.amount) || 0
     const cashPayable = Number(node.cashPayable) || 0
     const hasDeduction = pointFee > 0 || storedFee > 0
 
     if (isTailPayStage) {
       return (
         <View className='trade-price-presale'>
-          {presaleDepositCents > 0
-            ? renderPresalePriceCell($t('34d31722.a26182'), presaleDepositCents)
-            : null}
-          {hasDeduction && presaleTailCents > 0
-            ? renderPresalePriceCell($t('34d31722.ef2eb5'), presaleTailCents)
+          {presaleDepositCashCents > 0
+            ? renderPresalePriceCell($t('34d31722.a26182'), presaleDepositCashCents)
             : null}
           {pointFee > 0 ? renderPresalePriceCell($t('34d31722.d443a9'), pointFee) : null}
           {storedFee > 0 ? renderPresalePriceCell($t('c10653e1.a0011f'), storedFee) : null}
@@ -867,7 +866,6 @@ function TradeDetail(props) {
 
     return (
       <View className='trade-price-presale'>
-        {hasDeduction && amount > 0 ? renderPresalePriceCell($t('c10653e1.a0011d'), amount) : null}
         {pointFee > 0 ? renderPresalePriceCell($t('34d31722.d443a9'), pointFee) : null}
         {storedFee > 0 ? renderPresalePriceCell($t('c10653e1.a0011f'), storedFee) : null}
         {cashPayable > 0 ? renderPresalePriceCell($t('c10653e1.a00118'), cashPayable) : null}
