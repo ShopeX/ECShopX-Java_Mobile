@@ -4,7 +4,12 @@
  */
 $good-img-width: 150px;
 .page-community-activity {
-  margin: 24px;
+  // 勿给 100vw 的 SpPage 加 margin，否则整页横向溢出可左右滑
+  overflow-x: hidden;
+  &-scroll {
+    padding: 24px;
+    box-sizing: border-box;
+  }
   &-filter {
     font-size: 26px;
     border-radius: 16px 16px 0px 0px;
