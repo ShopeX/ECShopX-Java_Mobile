@@ -392,6 +392,11 @@ function SpSkuSelect(props) {
     } else if (activityType == 'group') {
       const { groups_activity_id } = activityInfo
       url += `&type=${activityType}&group_id=${groups_activity_id}`
+      // 参团进详情时路由带 team_id，结算需带上才是加入已有团而非新开团
+      const { team_id } = Taro.getCurrentInstance()?.router?.params || {}
+      if (team_id) {
+        url += `&team_id=${team_id}`
+      }
     }
     Taro.hideLoading()
     console.log('navigateTo:url', url)
@@ -477,6 +482,13 @@ function SpSkuSelect(props) {
         btnTxt = BUY_TOOL_BTNS()[key].title
       }
     })
+    // 参团进 PDP 会带 team_id，SKU 弹窗按钮应显示「我要参团」
+    if (type === 'activity_group_buy') {
+      const { team_id } = Taro.getCurrentInstance()?.router?.params || {}
+      if (team_id) {
+        btnTxt = $t('0d10d00a.f739a7')
+      }
+    }
     if (isNoStore) {
       // H5：与 Web 一致，无货/暂无库存（不可订阅）
       if (isWeb) {

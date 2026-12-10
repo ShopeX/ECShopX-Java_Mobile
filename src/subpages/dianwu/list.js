@@ -23,14 +23,13 @@ const initialState = {
   keywords: '',
   list: [],
   cartList: [],
-  platformOrderItem: null,
-  isPlatformStoreBuy: false
+  platformOrderItem: null
 }
 
 function DianWuList() {
   useTranslation()
   const [state, setState] = useImmer(initialState)
-  const { keywords, list, cartList, platformOrderItem, isPlatformStoreBuy } = state
+  const { keywords, list, cartList, platformOrderItem } = state
   const goodsRef = useRef()
   const $instance = getCurrentInstance() || {}
   const { distributor_id } = $instance?.router?.params
@@ -65,15 +64,12 @@ function DianWuList() {
     }
     Taro.showLoading({ title: '' })
     try {
-      const { list: _list, total_count, is_platform_store_buy } = await dianwuApi.goodsItems(params)
+      const { list: _list, total_count } = await dianwuApi.goodsItems(params)
 
       setState((draft) => {
         // 首屏请求需清空分页缓存，否则搜索无结果时仍保留上一关键词的多页数据
         if (pageIndex === 1) {
           draft.list = []
-        }
-        if (pageIndex === 1 && is_platform_store_buy != null) {
-          draft.isPlatformStoreBuy = !!is_platform_store_buy
         }
         draft.list[pageIndex - 1] = pickBy(_list, doc.dianwu.GOODS_ITEM)
       })
@@ -150,15 +146,15 @@ function DianWuList() {
       <SpScrollView className='item-list-scroll' auto={false} ref={goodsRef} fetch={fetch}>
         {list.map((items, idx) => {
           return items.map((item, sidx) => {
-            const actions = resolveDianwuGoodsActions(item, isPlatformStoreBuy)
+            const actions = resolveDianwuGoodsActions(item)
             return (
               <View
                 className={classNames('item-wrap', {
-                  'item-disabled': isDianwuGoodsDisabled(item, isPlatformStoreBuy)
+                  'item-disabled': isDianwuGoodsDisabled(item)
                 })}
                 key={`item-wrap__${idx}_${sidx}`}
               >
-                <CompGoods info={item} isPlatformStoreBuy={isPlatformStoreBuy}>
+                <CompGoods info={item}>
                   {actions.addToCashier && (
                     <AtButton
                       className='btn-add-cart'
@@ -192,7 +188,6 @@ function DianWuList() {
       <CompDianwuPlatformOrder
         open={!!platformOrderItem}
         item={platformOrderItem}
-        isPlatformStoreBuy={isPlatformStoreBuy}
         distributor_id={distributor_id}
         onClose={() => {
           setState((draft) => {

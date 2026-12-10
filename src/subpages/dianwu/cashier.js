@@ -44,8 +44,7 @@ const initialState = {
   searchResultLayout: false,
   addUserCurtain: false,
   isCameraOpend: false,
-  platformOrderItem: null,
-  isPlatformStoreBuy: false
+  platformOrderItem: null
 }
 
 function DianWuCashier() {
@@ -59,8 +58,7 @@ function DianWuCashier() {
     searchGoodsList,
     isCameraOpend,
     distributor_id,
-    platformOrderItem,
-    isPlatformStoreBuy
+    platformOrderItem
   } = state
   const pageRef = useRef()
   const getCashierListRef = useRef(null)
@@ -116,7 +114,7 @@ function DianWuCashier() {
 
   const handleSearchByKeyword = async (keywords) => {
     Taro.showLoading({ title: '' })
-    const { list: goodsList, is_platform_store_buy } = await dianwuApi.goodsItems({
+    const { list: goodsList } = await dianwuApi.goodsItems({
       page: 1,
       pageSize: 100,
       keywords,
@@ -126,9 +124,6 @@ function DianWuCashier() {
 
     setState((draft) => {
       draft.searchGoodsList = pickBy(goodsList, doc.dianwu.GOODS_ITEM)
-      if (is_platform_store_buy != null) {
-        draft.isPlatformStoreBuy = !!is_platform_store_buy
-      }
       // draft.searchMemberList = pickBy(memberList, doc.dianwu.MEMBER_ITEM)
       draft.searchResultLayout = true
     })
@@ -627,15 +622,15 @@ function DianWuCashier() {
       >
         <ScrollView className='tab-scroll-list' scrollY>
           {searchGoodsList.map((item, index) => {
-            const actions = resolveDianwuGoodsActions(item, isPlatformStoreBuy)
+            const actions = resolveDianwuGoodsActions(item)
             return (
               <View
                 className={classNames('goods-item-wrap', {
-                  'item-disabled': isDianwuGoodsDisabled(item, isPlatformStoreBuy)
+                  'item-disabled': isDianwuGoodsDisabled(item)
                 })}
                 key={`goods-item-wrap__${index}`}
               >
-                <CompGoods info={item} isPlatformStoreBuy={isPlatformStoreBuy}>
+                <CompGoods info={item}>
                   {actions.addToCashier && (
                     <AtButton
                       circle
@@ -669,7 +664,6 @@ function DianWuCashier() {
       <CompDianwuPlatformOrder
         open={!!platformOrderItem}
         item={platformOrderItem}
-        isPlatformStoreBuy={isPlatformStoreBuy}
         distributor_id={distributor_id}
         onClose={() => {
           setState((draft) => {

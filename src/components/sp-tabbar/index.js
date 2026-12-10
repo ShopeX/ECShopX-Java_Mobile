@@ -101,7 +101,7 @@ function SpTabbar() {
 
         Taro.redirectTo({ url })
       } else {
-        Taro.navigateTo({ url: TABBAR_PATH()[tabItem.name] })
+        Taro.reLaunch({ url: TABBAR_PATH()[tabItem.name] })
       }
     }
   }

@@ -9,6 +9,19 @@
   /*  #ifdef  h5  */
   // padding-top: $navigate-height-h5;
   /*  #endif  */
+
+  // SpPage + pageLock：外层不滚，列表 ScrollView 占满剩余高度才能触发 onScrollToLower
+  .sp-page__body-content {
+    overflow: hidden;
+  }
+  .sp-page__body-children {
+    flex: 1;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   .at-search-bar__action {
     display: none;
   }
@@ -53,13 +66,9 @@
       }
     }
     &__scroll {
-      height: calc(100% - 140px);
-      /*  #ifdef  h5  */
-      // @include page-scroll(
-      //   $tabs-height + $navigate-height-h5 + $searchbar-height,
-      //   $tabbar-height
-      // );
-      /*  #endif  */
+      flex: 1;
+      min-height: 0;
+      height: auto;
     }
     &__type-grid {
       @include clearfix();
