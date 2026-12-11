@@ -16,6 +16,100 @@
   .goods-pic-container {
     position: relative;
   }
+
+  .goods-presale-banner {
+    background: var(--color-primary);
+    padding: 12px 16px;
+    text-align: center;
+
+    &__text {
+      font-size: 28px;
+      color: #ffffff;
+      line-height: 40px;
+    }
+  }
+
+  .goods-presale-price-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .goods-presale-deposit-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0;
+
+    &__label {
+      font-size: 28px;
+      color: #0a0a0a;
+      line-height: 40px;
+    }
+  }
+
+  /* 规格 + 配送地址卡片（Figma 48:1925） */
+  .goods-info-sku {
+    margin: 20px 24px 0;
+    padding: 32px;
+    background-color: #fff;
+    border-radius: 24px;
+    box-sizing: border-box;
+
+    &__cell.sp-cell {
+      display: flex;
+      align-items: center;
+      padding: 10px 0;
+      box-sizing: border-box;
+
+      &::before {
+        display: none;
+      }
+
+      .sp-cell__title {
+        color: #999999;
+        font-size: 28px;
+        line-height: 40px;
+      }
+
+      .sp-cell__bd {
+        flex: 1;
+        min-width: 0;
+        padding: 0 8px 0 16px;
+      }
+
+      .sp-cell__link {
+        width: auto;
+
+        .iconfont {
+          font-size: 28px;
+          color: #b3b3b3;
+          line-height: 1;
+        }
+      }
+    }
+
+    &__cell--address.sp-cell {
+      align-items: flex-start;
+    }
+
+    &__value {
+      font-size: 28px;
+      color: #0a0a0a;
+      line-height: 40px;
+      @include text-overflow();
+    }
+
+    &__address {
+      width: 100%;
+      font-size: 28px;
+      color: #0a0a0a;
+      line-height: 40px;
+      @include multi-ellipsis(2);
+    }
+  }
+
   .goods-swiper {
     transition: height 0.2s ease-in-out;
     overflow: hidden;
@@ -101,28 +195,39 @@
   }
   .goods-contents {
     .goods-info {
+      /* 价格/定金/商品名直接铺在页面背景上，不用白卡片（与预售态统一） */
       margin: 24px;
-      background-color: #fff;
-      padding: 32px;
-      border-radius: 24px;
+      padding: 24px 32px;
+      background-color: transparent;
+      border-radius: 0;
       // box-shadow: 0px 2px 10px 0px #eae7e0;
       &-title {
         position: relative;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: space-between;
+
         .btn-share {
           display: flex;
           align-items: center;
+          justify-content: center;
+
           &-wrap {
+            flex-shrink: 0;
+            margin-left: 16px;
+            align-self: flex-start;
+            padding-top: 4px;
+
             .iconfont {
-              font-size: 32px;
+              font-size: 40px;
+              color: #222222;
+              line-height: 1;
             }
           }
         }
       }
       .kc {
-        font-size: 24px;
+        font-size: 28px;
         color: #999;
       }
       .sp-cell {
@@ -144,9 +249,10 @@
         flex-wrap: wrap;
         margin-top: 12px;
         color: var(--color-primary);
-        font-size: 24px;
-        line-height: 34px;
+        font-size: 28px;
+        line-height: 40px;
       }
+
     }
 
     /* 其他资料：评价上方独立卡片 */
@@ -249,41 +355,65 @@
     }
   }
   .goods-name {
+    width: 100%;
+
+    &__title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    &__presale-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 22px;
+      line-height: 36px;
+      color: #ffffff;
+      background-color: var(--color-primary);
+    }
+
     .title {
-      font-size: 32px;
+      flex: 1;
+      min-width: 0;
+      font-size: 36px;
       font-weight: 500;
-      color: #222;
-      // line-height: 48px;
-      // @include multi-ellipsis(2);
+      color: #0a0a0a;
+      line-height: 48px;
     }
     .brief {
+      margin-top: 12px;
       font-size: 28px;
-      color: #666;
-      // @include text-overflow();
+      color: #666666;
+      line-height: 40px;
+      word-break: break-all;
     }
+  }
+
+  .item-bn-sales {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+  .item-sales {
+    font-size: 24px;
+    color: #999999;
+    line-height: 34px;
   }
 
   .goods-name-wrap {
     display: flex;
     align-items: flex-start;
-    // justify-content: space-between;
-    margin-top: 32px;
+    margin-top: 30px;
     .goods-name {
-      // @include multi-ellipsis(2);
-      // height: 95px;
-      font-size: 32px;
-      font-weight: 500;
-      color: #222;
       flex: 1;
-      // width: 600px;
-    }
-    .icon-fenxiang-01 {
-      font-size: 38px;
-      color: #222;
-    }
-    .share-txt {
-      color: #999;
-      font-size: 22px;
     }
   }
   .item-pre {
@@ -319,60 +449,35 @@
       }
     }
   }
-  .item-bn-sales {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 10px;
-  }
-  .item-sales {
-    font-size: 24px;
-    color: #999999;
+  .goods-presale-section {
+    margin: 20px 24px 24px;
+    box-sizing: border-box;
+
+    .comp-presale-panel {
+      margin-top: 0;
+    }
   }
 
-  .sku-block {
-    // padding: 16px;
-    margin: 0px 24px 24px;
-    background: #fff;
-    border-radius: 24px;
-    overflow: hidden;
-    // box-shadow: 0px 2px 10px 0px #eae7e0;
-    .sp-cell {
-      padding: 32px;
-      position: relative;
-      &:not(:last-child) {
-        &:after {
-          content: '';
-          position: absolute;
-          left: 16px;
-          right: 16px;
-          bottom: 0;
-          /* prettier-ignore */
-          height: 1PX;
-          background-color: #f5f5f5;
-        }
-      }
-      &__bd {
-        display: flex;
-        align-items: center;
-      }
-    }
-    .cell-value {
-      color: #222;
-      max-width: 500px;
-      @include text-overflow();
+  /* 组合优惠 / 优惠活动卡片：沿用规格卡的行样式，行间加分隔线 */
+  .goods-info-promo {
+    &__cell.sp-cell + &__cell.sp-cell {
+      margin-top: 10px;
+      padding-top: 20px;
+      border-top: 1PX solid #f0f0f0;
     }
   }
   .promotion-tag {
-    height: 46px;
-    line-height: 46px;
-    padding: 0 10px;
-    background: #efefef;
-    color: var(--color-accent);
+    height: 36px;
+    line-height: 36px;
+    padding: 0 12px;
+    background: #f3f4f6;
+    color: #6b7280;
     display: inline-block;
     font-size: 24px;
-    margin-right: 16px;
-    border-radius: 6px;
+    height: 40px;
+    line-height: 40px;
+    margin-right: 12px;
+    border-radius: 8px;
   }
 
   .goods-params {

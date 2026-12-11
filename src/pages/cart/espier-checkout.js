@@ -10,12 +10,13 @@ import {
   SpPage,
   SpPrice,
   SpCell,
-  SpCashier,
+  SpPayMethodList,
   SpGoodsCell,
   SpDeliver,
   SpRecommend,
   SpSkuSelect,
-  SpInput as AtInput
+  SpInput as AtInput,
+  SpCheckboxNew
 } from '@/components'
 import { View, Text, Picker } from '@tarojs/components'
 import { changeCoupon, changeZitiAddress } from '@/store/slices/cart'
@@ -31,6 +32,7 @@ import {
   isWxWeb,
   log,
   isEmpty,
+  classNames,
   VERSION_STANDARD,
   VERSION_B2C,
   VERSION_PLATFORM,
@@ -46,11 +48,12 @@ import {
   useLogin,
   usePayment,
   useLocation,
+  usePaymentList,
   collectMainItemIds,
   normalizeRecommendItems,
   resolveRecommendDistributorId
 } from '@/hooks'
-import { PAYMENT_TYPE, SG_GUIDE_PARAMS } from '@/consts'
+import { SG_GUIDE_PARAMS } from '@/consts'
 import _cloneDeep from 'lodash/cloneDeep'
 import api from '@/api'
 import doc from '@/doc'
@@ -86,6 +89,29 @@ function getMaxPointByReceiptType(receiptType, maxPoint, maxPointZiti, maxPointM
   if (receiptType === 'ziti') return maxPointZiti
   if (receiptType === 'dada' || receiptType === 'merchant') return maxPointMerchant
   return maxPoint
+}
+
+/** 余额支付校验/底栏实付：预售优先 presale_payable_fee（分），否则 total_fee */
+function resolveCheckoutPayableCents(presaleCheckout, totalFeeCents) {
+  if (!presaleCheckout?.isPresaleCheckout) {
+    return totalFeeCents
+  }
+  if (presaleCheckout.presalePayableCents != null) {
+    const n = Number(presaleCheckout.presalePayableCents)
+    if (Number.isFinite(n)) {
+      return n
+    }
+  }
+  const isTailCheckout = presaleCheckout.payNode === 'tail'
+  const isDepositCheckout =
+    presaleCheckout.presaleMode === 'deposit' && presaleCheckout.payNode !== 'tail'
+  if (isTailCheckout && presaleCheckout.tailPayableCents != null) {
+    return presaleCheckout.tailPayableCents
+  }
+  if (isDepositCheckout && presaleCheckout.depositPayableCents != null) {
+    return presaleCheckout.depositPayableCents
+  }
+  return totalFeeCents
 }
 
 function CartCheckout(props) {
@@ -156,8 +182,6 @@ function CartCheckout(props) {
     community,
     isNeedPackage,
     isPackageOpend,
-    isPaymentOpend,
-    openCashier,
     buildingNumber,
     houseNumber, // 房号
     routerParams, // 路由参数
@@ -165,6 +189,8 @@ function CartCheckout(props) {
     salespersonInfo, // 业务员信息
     pointPayFirst,
     isFirstCalc, //开启优先积分第一次需要填充积分抵扣
+    presaleCheckout,
+    presaleAgreed,
     recommendList,
     skuPanelOpen,
     skuInfo
@@ -188,6 +214,21 @@ function CartCheckout(props) {
     launchScene = routerParams.launchScene
   } = $instance?.router?.params || {}
   const isLaunchScene = launchScene == 1 ? true : false
+
+  // 支付方式列表：砍价等不展示支付卡片的下单场景也需要回填默认支付渠道
+  const handlePayMethodChange = (item) => {
+    if (!item) return
+    setState((draft) => {
+      draft.payType = item.paymentCode
+      draft.payChannel = item.paymentChannel
+      draft.paymentName = item.paymentName
+    })
+  }
+  const { payList } = usePaymentList({
+    shopId: shop_id,
+    value: payChannel,
+    onChange: handlePayMethodChange
+  })
 
   useEffect(() => {
     Taro.setNavigationBarTitle({ title: $t('edc703ce.337fd5') })
@@ -223,7 +264,7 @@ function CartCheckout(props) {
       return () => {
         dispatch(changeCoupon()) // 清空优惠券信息
         dispatch(changeZitiAddress(null)) // 清空自提地址信息
-        dispatch(updateChooseAddress(null)) // 清空地址信息
+        // 不清空全局收货地址：返回商详等页面仍需展示用户已选/默认地址（ECX-11320）
         dispatch(changeZitiStore()) // 清空编辑自提列表选中的数据
       }
     }
@@ -307,6 +348,14 @@ function CartCheckout(props) {
       return
     }
 
+    if (presaleCheckout?.isPresaleCheckout && presaleCheckout?.presaleAgreedRequired && !presaleAgreed) {
+      showToast($t('c10653e1.a00117'))
+      setState((draft) => {
+        draft.submitLoading = false
+      })
+      return
+    }
+
     if (!payType) {
       showToast($t('edc703ce.a49dc0'))
       setState((draft) => {
@@ -319,6 +368,10 @@ function CartCheckout(props) {
       const templeparams = {
         temp_name: 'yykweishop',
         source_type: receiptType === 'logistics' ? 'logistics_order' : 'ziti_order'
+      }
+      // 定金预售：不改 source_type，仅附带 presale_type；全款预售与普通订单一致
+      if (presaleCheckout?.presaleType === 'deposit') {
+        templeparams.presale_type = 'deposit'
       }
       const { template_id } = await api.user.newWxaMsgTmpl(templeparams)
       try {
@@ -335,6 +388,9 @@ function CartCheckout(props) {
 
   const handlePay = async () => {
     const params = await getParamsInfo()
+    if (presaleCheckout?.isPresaleCheckout && presaleAgreed) {
+      params.presale_agreed = 1
+    }
     console.log('handlePay:', params)
     // 店铺是否开启社区街道
     if (openStreet) {
@@ -348,8 +404,9 @@ function CartCheckout(props) {
     }
     console.log('trade params:', params)
     if (params.pay_type === 'deposit') {
-      // 验证余额额度是否可用
-      if (userInfo.deposit < totalInfo.total_fee / 100) {
+      // 验证余额额度是否可用（预售按 presale_payable_fee，非预售按 total_fee）
+      const balanceCheckCents = resolveCheckoutPayableCents(presaleCheckout, totalInfo.total_fee)
+      if (userInfo.deposit < balanceCheckCents / 100) {
         const { confirm } = await Taro.showModal({
           content: $t('edc703ce.de4d2f'),
           cancelText: $t('61e2d21a.625fb2'),
@@ -710,13 +767,6 @@ function CartCheckout(props) {
     // dispatch(changeCoupon(couponInfo))
   }
 
-  const handlePaymentShow = () => {
-    setState((draft) => {
-      // draft.isPaymentOpend = true
-      draft.openCashier = true
-    })
-  }
-
   // 商家留言
   const handleRemarkChange = (val) => {
     if (val.length > 50) val = val.slice(0, 50)
@@ -1050,9 +1100,11 @@ function CartCheckout(props) {
       }
     })
     /*  处理限购活动，添加到对应的items里---结束 */
+    const presaleParsed = doc.presale.parseCheckoutPresale(orderRes)
     setState((draft) => {
       draft.detailInfo = pickBy(items, doc.checkout.CHECKOUT_GOODS_ITEM)
       draft.totalInfo = total_info
+      draft.presaleCheckout = presaleParsed
       // 不把推荐加购参数写入 paramsInfo，否则删除后仍会从残留字段带回
       const { recommend_item_id: _omitRecommend, ...paramsToStore } = cus_parmas || {}
       draft.paramsInfo = { ...paramsInfo, ...paramsToStore }
@@ -1098,7 +1150,14 @@ function CartCheckout(props) {
     })
     syncRecommendItemsFromOrder(items)
     checkoutLineItemsRef.current = toCheckoutLineItems(items)
-    getRecommendList(items)
+    // 预售结算不展示「为你推荐」，跳过请求
+    if (presaleParsed?.isPresaleCheckout) {
+      setState((draft) => {
+        draft.recommendList = []
+      })
+    } else {
+      getRecommendList(items)
+    }
     // calc.current = false
     if (extraTips) {
       Taro.showModal({
@@ -1427,14 +1486,6 @@ function CartCheckout(props) {
     })
   }
 
-  const getPayChannelLabel = () => {
-    if (payChannel == 'offline_pay') {
-      return paymentName
-    } else {
-      return payChannel ? PAYMENT_TYPE()[payChannel] : $t('edc703ce.708c9d')
-    }
-  }
-
   const orderSubmitDisabled = () => {
     if (receiptType == 'ziti') {
       return !zitiAddress
@@ -1444,50 +1495,114 @@ function CartCheckout(props) {
     // receiptType !== 'ziti' && !isObjectsValue(address)
   }
 
+  const isPresaleCheckoutActive = Boolean(presaleCheckout?.isPresaleCheckout)
+  const isDepositCheckout =
+    isPresaleCheckoutActive &&
+    presaleCheckout?.presaleMode === 'deposit' &&
+    presaleCheckout?.payNode !== 'tail'
+  const isTailCheckout = isPresaleCheckoutActive && presaleCheckout?.payNode === 'tail'
+  // 合计：始终用 total_fee（定金阶段运费一般为 0）
+  const orderTotalCents = totalInfo.total_fee
+  const payableCents = resolveCheckoutPayableCents(presaleCheckout, totalInfo.total_fee)
+  const presaleItemPayableCents =
+    presaleCheckout?.presalePayableCents != null
+      ? Number(presaleCheckout.presalePayableCents)
+      : presaleCheckout?.depositPayableCents
+
   const renderFooter = () => {
     return (
-      <View className='checkout-toolbar'>
-        <View className='checkout-toolbar__total'>
-          <View className='checkout-toolbar__total-text'>
-            {$t('f9ef9536.1784cf')}
-            <SpPrice
-              unit='cent'
-              className='primary-price'
-              value={totalInfo.market_fee - totalInfo.total_fee}
-            />
+      <View
+        className={classNames('checkout-toolbar', {
+          'checkout-toolbar--presale': presaleCheckout?.isPresaleCheckout
+        })}
+      >
+        {presaleCheckout?.isPresaleCheckout ? (
+          <SpCheckboxNew
+            className='checkout-presale-agree'
+            checked={presaleAgreed}
+            onChange={(val) => {
+              setState((draft) => {
+                draft.presaleAgreed = val
+              })
+            }}
+          >
+            <Text className='checkout-presale-agree__text'>{$t('c10653e1.a00119')}</Text>
+          </SpCheckboxNew>
+        ) : null}
+        <View className='checkout-toolbar__row'>
+          <View className='checkout-toolbar__amount'>
+            {isDepositCheckout ? (
+              <View className='checkout-toolbar__line checkout-toolbar__line--deposit'>
+                <Text className='checkout-toolbar__label'>{$t('c10653e1.a00118')}</Text>
+                <SpPrice unit='cent' className='primary-price' value={payableCents} />
+              </View>
+            ) : (
+              <React.Fragment>
+                <View className='checkout-toolbar__line'>
+                  <Text className='checkout-toolbar__label'>{$t('f9ef9536.1784cf')}</Text>
+                  <SpPrice
+                    unit='cent'
+                    className='discount-price'
+                    value={totalInfo.market_fee - totalInfo.total_fee}
+                  />
+                </View>
+                <View className='checkout-toolbar__line checkout-toolbar__line--payable'>
+                  <Text className='checkout-toolbar__label'>{$t('f9ef9536.1a2b3c')}</Text>
+                  <SpPrice unit='cent' className='primary-price' value={payableCents} />
+                </View>
+              </React.Fragment>
+            )}
           </View>
-          <View className='checkout-toolbar__total-text'>
-            {$t('f9ef9536.1a2b3c')}
-            <SpPrice unit='cent' className='primary-price' value={totalInfo.total_fee} />
-          </View>
+          <AtButton
+            className='checkout-toolbar__submit'
+            circle
+            type='primary'
+            loading={submitLoading}
+            disabled={orderSubmitDisabled()}
+            onClick={onSubmitPayChange}
+          >
+            {$t('edc703ce.c3898c')}
+          </AtButton>
         </View>
-        <AtButton
-          circle
-          type='primary'
-          loading={submitLoading}
-          disabled={orderSubmitDisabled()}
-          onClick={onSubmitPayChange}
-        >
-          {$t('edc703ce.c3898c')}
-        </AtButton>
       </View>
     )
   }
 
+  const presaleTagText = presaleCheckout?.isPresaleCheckout
+    ? presaleCheckout?.presaleMode === 'deposit'
+      ? $t('c10653e1.a00101')
+      : $t('c10653e1.a00102')
+    : ''
+  // 定金行：仅单商品定金预售时展示
+  const realItemCount = detailInfo.filter((item) => !item.isRecommend).length
+  const showItemDeposit =
+    isDepositCheckout &&
+    realItemCount === 1 &&
+    presaleItemPayableCents != null &&
+    Number.isFinite(Number(presaleItemPayableCents))
+
   const renderGoodsComp = () => {
     return (
       <View className='cart-list'>
-        <View className='cart-checkout__group'>
+        <View className='cart-checkout__group checkout-card'>
           <View className='cart-group__cont'>
-            <View className='sp-order-item__idx'>
-              {$t('edc703ce.08ea4e')}{' '}
-              <Text style={{ color: '#222' }}>（{totalInfo.items_count}）</Text>
+            <View className='checkout-card__hd'>
+              <Text className='checkout-card__title'>{$t('1f08f5b9.b433e6')}</Text>
+              <Text className='checkout-card__extra'>
+                {ti('596fa34a.65bff2', [totalInfo.items_count])}
+              </Text>
             </View>
             <View className='goods-list'>
               {detailInfo.map((item, idx) => (
                 <View className='sp-order-item__wrap' key={idx}>
                   <SpGoodsCell
                     info={item}
+                    presaleTag={item.isRecommend ? '' : presaleTagText}
+                    presaleDeposit={
+                      showItemDeposit ? (
+                        <SpPrice unit='cent' value={presaleItemPayableCents} />
+                      ) : null
+                    }
                     onRemove={item.isRecommend ? handleRecommendItemRemove : undefined}
                   />
                 </View>
@@ -1521,8 +1636,13 @@ function CartCheckout(props) {
   //   : ''
 
   return (
-    <SpPage ref={pageRef} className='page-cart-checkout' renderFooter={renderFooter()}>
-      <View className='scroll-view-container' >
+    <SpPage
+      ref={pageRef}
+      className='page-cart-checkout'
+      footerHeight={presaleCheckout?.isPresaleCheckout ? 180 : 160}
+      renderFooter={renderFooter()}
+    >
+      <View className='scroll-view-container'>
         {isObjectsValue(shoppingGuideData) && (
           <View className='shopping-guide__header'>
             {ti('edc703ce.a4919d', [shoppingGuideData.store_name, shoppingGuideData.name])}
@@ -1607,7 +1727,7 @@ function CartCheckout(props) {
 
         {renderGoodsComp()}
 
-        {recommendList?.length > 0 && (
+        {!presaleCheckout?.isPresaleCheckout && recommendList?.length > 0 && (
           <SpRecommend
             className='recommend-block'
             info={recommendList}
@@ -1634,7 +1754,7 @@ function CartCheckout(props) {
             pointInfo?.is_open_deduct_point && (
               <SpCell
                 isLink
-                className='cart-checkout__invoice'
+                className='cart-checkout__point'
                 title={`${pointName}抵扣`}
                 onClick={() => {
                   setState((draft) => {
@@ -1691,26 +1811,13 @@ function CartCheckout(props) {
         )}
 
         {!bargain_id && (
-          <View>
-            <SpCell
-              isLink
-              className='cart-checkout__pay'
-              title={$t('250b375e.0c9d2b')}
-              onClick={handlePaymentShow}
-              value={
-                <View>
-                  {totalInfo.deduction && (
-                    <Text>
-                      {totalInfo.remainpt}
-                      {ti('edc703ce.dfb3e1', [pointName])}
-                    </Text>
-                  )}
-                  <Text className='invoice-title'>{getPayChannelLabel()}</Text>
-                </View>
-              }
-            />
+          <View className='checkout-card checkout-card--pay'>
+            <View className='checkout-card__hd'>
+              <Text className='checkout-card__title'>{$t('71426282.768294')}</Text>
+            </View>
+            <SpPayMethodList list={payList} value={payChannel} onChange={handlePayMethodChange} />
             {totalInfo.deduction && (
-              <View>
+              <View className='checkout-pay-tip'>
                 {ti('9c730348.c72db2', [totalInfo.point, pointName])}
                 <SpPrice unit='cent' value={totalInfo.deduction} />
                 {$t('9c730348.5e162f')}
@@ -1720,52 +1827,91 @@ function CartCheckout(props) {
           </View>
         )}
 
-        <View className='cart-checkout__total'>
-          <View className='sp-order-item__idx'>{$t('71426282.b1862e')}</View>
-          <SpCell
-            className='trade-sub__item'
-            title={$t('edc703ce.80193b')}
-            value={<SpPrice unit='cent' value={totalInfo.market_fee} />}
-          />
-          <SpCell
-            className='trade-sub__item'
-            title={$t('edc703ce.f07c73')}
-            value={<SpPrice unit='cent' value={totalInfo.item_fee_new} />}
-          />
-          <SpCell
-            className='trade-sub__item'
-            title={$t('edc703ce.94a6a5')}
-            value={<SpPrice unit='cent' value={totalInfo.total_freight_fee} />}
-          />
-          <SpCell
-            className='trade-sub__item'
-            title={$t('edc703ce.ea537d')}
-            value={<SpPrice unit='cent' primary value={0 - totalInfo.promotion_discount} />}
-          />
-          <SpCell
-            className='trade-sub__item'
-            title={$t('edc703ce.692cfd')}
-            value={<SpPrice unit='cent' primary value={0 - totalInfo.coupon_discount} />}
-          />
-          {/* <SpCell className='trade-sub__item' title='优惠金额：'>
-          <SpPrice unit='cent' primary value={0 - totalInfo.discount_fee} />
-        </SpCell> */}
-          {(VERSION_STANDARD || VERSION_B2C || (VERSION_PLATFORM && shop_id == 0)) &&
-            pointInfo.is_open_deduct_point && (
-              <SpCell
-                className='trade-sub__item'
-                title={ti('edc703ce.7d6716', [pointName])}
-                value={<SpPrice unit='cent' primary value={0 - totalInfo.point_fee} />}
+        <View className='checkout-card checkout-card--order'>
+          <View className='checkout-card__hd'>
+            <Text className='checkout-card__title'>{$t('250b375e.a6d10d')}</Text>
+          </View>
+          <View className='checkout-order-list'>
+            <View className='checkout-order-row'>
+              <Text className='checkout-order-row__label'>
+                {$t('1f08f5b9.06612d')}
+              </Text>
+              <Text className='checkout-order-row__value'>{totalInfo.items_count}</Text>
+            </View>
+            <View className='checkout-order-row'>
+              <Text className='checkout-order-row__label'>
+                {$t('b1a8838b.5fd62d')}
+              </Text>
+              <SpPrice unit='cent' className='checkout-order-row__price' value={totalInfo.market_fee} />
+            </View>
+            <View className='checkout-order-row'>
+              <Text className='checkout-order-row__label'>
+                {$t('250b375e.252caa')}
+              </Text>
+              <SpPrice
+                unit='cent'
+                className='checkout-order-row__price'
+                value={0 - totalInfo.promotion_discount}
               />
-            )}
+            </View>
+            <View className='checkout-order-row'>
+              <Text className='checkout-order-row__label'>
+                {$t('250b375e.2f3635')}
+              </Text>
+              <SpPrice
+                unit='cent'
+                className='checkout-order-row__price'
+                value={0 - totalInfo.coupon_discount}
+              />
+            </View>
+            {(VERSION_STANDARD || VERSION_B2C || (VERSION_PLATFORM && shop_id == 0)) &&
+              pointInfo.is_open_deduct_point &&
+              !(presaleCheckout?.isPresaleCheckout && presaleCheckout?.payNode === 'tail') && (
+                <View className='checkout-order-row'>
+                  <Text className='checkout-order-row__label'>
+                    {ti('edc703ce.74dcf4', [pointName])}
+                  </Text>
+                  <SpPrice
+                    unit='cent'
+                    className='checkout-order-row__price'
+                    value={0 - totalInfo.point_fee}
+                  />
+                </View>
+              )}
+            <View className='checkout-order-row'>
+              <Text className='checkout-order-row__label'>
+                {$t('250b375e.9a935b')}
+              </Text>
+              <SpPrice
+                unit='cent'
+                className='checkout-order-row__price'
+                value={totalInfo.total_freight_fee}
+              />
+            </View>
+            <View className='checkout-order-row checkout-order-row--total'>
+              <Text className='checkout-order-row__label'>
+                {$t('7187dbd0.450efd')}
+              </Text>
+              <SpPrice unit='cent' className='checkout-order-row__price' value={orderTotalCents} />
+            </View>
+          </View>
         </View>
+
+        {presaleCheckout?.isPresaleCheckout && presaleCheckout?.ruleContent ? (
+          <View className='cart-checkout__presale-rule'>
+            <Text className='cart-checkout__presale-rule-text'>{presaleCheckout.ruleContent}</Text>
+          </View>
+        ) : null}
 
         {!totalInfo?.prescription_status == 0 && (
           <View className='cart-checkout__title'>{$t('71426282.417975')}</View>
         )}
       </View>
       <CompPointUse
-        isOpened={isPointOpenModal}
+        isOpened={
+          isPointOpenModal &&
+          !(presaleCheckout?.isPresaleCheckout && presaleCheckout?.payNode === 'tail')
+        }
         info={pointInfo}
         pointPayFirst={pointPayFirst}
         onClose={() => {
@@ -1788,29 +1934,6 @@ function CartCheckout(props) {
         onChange={(value) => {
           setState((draft) => {
             draft.isNeedPackage = value
-          })
-        }}
-      />
-
-      <SpCashier
-        isOpened={openCashier}
-        // paymentAmount={totalInfo.freight_fee}
-        value={payChannel}
-        userPoint={pointInfo?.user_point}
-        pointPayFirst={pointPayFirst}
-        onClose={() => {
-          setState((draft) => {
-            draft.openCashier = false
-          })
-        }}
-        onChange={(value) => {
-          setState((draft) => {
-            console.log(`SpCashier:`, value)
-            if (value) {
-              draft.payType = value.paymentCode
-              draft.payChannel = value.paymentChannel
-              draft.paymentName = value.paymentName
-            }
           })
         }}
       />

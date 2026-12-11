@@ -5,7 +5,7 @@ import SpTag from '@/components/sp-tag/index'
 import Taro from '@tarojs/taro'
 import qs from 'qs'
 import { $t, useTranslation } from '@/i18n'
-import { classNames } from '@/utils'
+import { classNames, getPresaleTagI18nKey } from '@/utils'
 import './hero-card.scss'
 
 function SpGoodsHeroCard(props) {
@@ -32,6 +32,10 @@ function SpGoodsHeroCard(props) {
     return null
   }
   const finalPrice = info.activityPrice || info.price
+  const presaleView = info.presale?.presaleView
+  const showPresale = Boolean(info.presaleFlag || presaleView?.isPresale)
+  const presaleMode = info.presale?.tagType || presaleView?.mode || 'full'
+  const presaleTag = $t(getPresaleTagI18nKey(presaleMode))
   return (
     <View
       id={`sp-goods-hero-card-${info.itemId}`}
@@ -74,8 +78,11 @@ function SpGoodsHeroCard(props) {
           {info.itemName}
         </View>
 
-        {(info.couponList?.length > 0 || info.promotion?.length > 0) && (
+        {(showPresale || info.couponList?.length > 0 || info.promotion?.length > 0) && (
           <View id={`${props.id}-tag-wrapper`} className='tag-wrapper flex align-center'>
+            {showPresale ? (
+              <SpTag className='tag-wrapper__tag' label={presaleTag} type='presale' />
+            ) : null}
             {info.promotion?.map((tag, index) => (
               <SpTag
                 className='tag-wrapper__tag'

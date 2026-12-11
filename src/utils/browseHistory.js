@@ -45,6 +45,21 @@ export function saveBrowseItem(item) {
     kaquan_list: item.kaquan_list ?? item.couponList,
     memberpreference_activity: item.memberpreference_activity
   }
+  // 挂件 pickBy WGT_SPEEDKILL_GOODS 需接口形态 presale，不能用商详映射后的 presaleView
+  const apiPresale =
+    item.presale &&
+    typeof item.presale === 'object' &&
+    !Array.isArray(item.presale) &&
+    item.presale.presaleView == null
+      ? item.presale
+      : null
+  if (apiPresale) {
+    record.presale = apiPresale
+  }
+  const isPresale = item.is_presale ?? apiPresale?.is_presale
+  if (isPresale != null && isPresale !== '') {
+    record.is_presale = isPresale
+  }
   list = list.filter((i) => (i.item_id ?? i.itemId) !== itemId)
   list.unshift(record)
   list = list.slice(0, MAX_BROWSE_HISTORY)

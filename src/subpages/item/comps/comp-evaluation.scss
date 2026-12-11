@@ -13,7 +13,10 @@
   .evaluation-hd {
     display: flex;
     align-items: center;
-    padding: 30px 32px;
+    justify-content: space-between;
+    height: 80px;
+    padding: 0 32px;
+    box-sizing: border-box;
     /* prettier-ignore */
     border-bottom: 1PX solid #e5e7eb;
 
@@ -22,6 +25,13 @@
       font-weight: 400;
       line-height: normal;
       color: #1d2939;
+    }
+
+    &__more {
+      font-size: 24px;
+      font-weight: 400;
+      line-height: normal;
+      color: #999999;
     }
   }
 

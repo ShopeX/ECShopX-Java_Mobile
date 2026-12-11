@@ -5,7 +5,7 @@ import { Text, View, ScrollView } from '@tarojs/components'
 import SpTag from '@/components/sp-tag/index'
 import { SpImage, SpLogin, SpPrice } from '@/components'
 import api from '@/api'
-import { pickBy, showToast, navigateToStoreByDistributorId, classNames } from '@/utils'
+import { pickBy, showToast, navigateToStoreByDistributorId, classNames, getPresaleTagI18nKey } from '@/utils'
 import { useTranslation, $t, ti } from '@/i18n'
 import S from '@/spx'
 import doc from '@/doc'
@@ -209,10 +209,21 @@ function SpShop(props) {
                     </View>
                   </View>
 
-                  {((item.tags && item.tags.length > 0) ||
+                  {(item.presaleFlag ||
+                    (item.tags && item.tags.length > 0) ||
                     (item?.couponList && item?.couponList?.length > 0) ||
                     item.discount_rate) && (
                     <View className='sp-shop__goods-item-tags'>
+                      {item.presaleFlag ? (
+                        <SpTag
+                          type='presale'
+                          label={$t(
+                            getPresaleTagI18nKey(
+                              item.presale?.tagType || item.presale?.presaleView?.mode || 'full'
+                            )
+                          )}
+                        />
+                      ) : null}
                       {item.discount_rate && (
                         <SpTag
                           label={ti('bfc5ccea.2fb189', [item.discount_rate])}

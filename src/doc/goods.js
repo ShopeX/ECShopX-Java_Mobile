@@ -5,6 +5,7 @@
 import { pickBy } from '@/utils'
 import { PROMOTION_TAG } from '@/consts'
 import { $t } from '@/i18n'
+import * as presale from './presale'
 
 export const GOODS_DETAIL_PROMOTION_TAG = (
   { promotion_activity = [], discount_rate, specific_crowd = {}, activity_info = {} },
@@ -86,7 +87,8 @@ export const WGT_GOODS_GRID = {
     promotionActivity && promotionActivity[0]?.member_price / 100, // 当前会员等级价
   vipPrice: ({ vip_price }) => vip_price / 100, // vip价格
   svipPrice: ({ svip_price }) => svip_price / 100, // svip价格
-  isPrescription: ({ medicine_data }) => medicine_data?.is_prescription
+  isPrescription: ({ medicine_data }) => medicine_data?.is_prescription,
+  ...presale.WGT_GOODS_PRESALE
 }
 
 export const WGT_GOODS_SCROLL = {
@@ -215,12 +217,13 @@ export const ITEM_LIST_GOODS = {
   svipPrice: ({ svip_price }) => svip_price / 100, // svip价格
 
   // is_fav: ({ item_id }) => Boolean(favs[item_id]),
-  store: 'store',
+  store: presale.pickListStore,
   // isPrescription: 'is_prescription',
   medicineData: 'medicine_data',
   isMedicine: 'is_medicine',
   isPrescription: ({ medicine_data, is_prescription }) =>
-    is_prescription ? is_prescription : medicine_data?.is_prescription
+    is_prescription ? is_prescription : medicine_data?.is_prescription,
+  ...presale.WGT_GOODS_PRESALE
 }
 
 export const ITEM_LIST_POINT_GOODS = {
@@ -431,7 +434,7 @@ export const ESPIER_DETAIL_GOODS_INFO = {
   specText: '',
   vipgradeGuideTitle: 'vipgrade_guide_title',
   couponList: 'kaquan_list',
-  store: 'store',
+  store: presale.pickDetailStore,
   store_setting: 'store_setting',
   limitNum: 'limit_num',
   // 内购限购
@@ -480,7 +483,8 @@ export const ESPIER_DETAIL_GOODS_INFO = {
       }
     })
   },
-  specItems: ({ spec_items, is_point }) => {
+  specItems: (raw) => {
+    const { spec_items, is_point } = raw
     return pickBy(spec_items, {
       activity_type: 'activity_type',
       approveStatus: 'approve_status',
@@ -495,7 +499,7 @@ export const ESPIER_DETAIL_GOODS_INFO = {
         })
       },
       itemId: 'item_id',
-      store: 'store',
+      store: (row) => presale.pickSpecStore(raw, row),
       limitNum: 'limit_num',
       limitFee: 'limit_fee',
       // price: ({ price }) => price / 100,
@@ -518,7 +522,8 @@ export const ESPIER_DETAIL_GOODS_INFO = {
       svipPrice: ({ svip_price }) => svip_price / 100, // svip价格
       packagePrice: ({ package_price }) => package_price / 100, // 组合价
       startNum: 'start_num', // 起订量
-      customSpecId: 'custom_spec_id' //拼接规格id
+      customSpecId: 'custom_spec_id', //拼接规格id
+      presaleDepositFeeCents: 'presale_deposit_fee'
     })
   },
   intro: 'intro',
@@ -546,7 +551,8 @@ export const ESPIER_DETAIL_GOODS_INFO = {
             size: item.size,
             url: item.url
           }))
-      : []
+      : [],
+  ...presale.DETAIL_GOODS_PRESALE
 }
 
 export const PACKGOODS_INFO = {
@@ -561,7 +567,7 @@ export const WGT_SPEEDKILL_GOODS = {
   goodsId: 'goods_id',
   itemId: 'item_id',
   itemName: 'item_name',
-  store: 'store',
+  store: presale.pickListStore,
   originalPrice: 'market_price',
   distributorId: 'distributor_id',
   pic: ({ pics, main_img }) => main_img || pics[0] || '',
@@ -590,6 +596,7 @@ export const WGT_SPEEDKILL_GOODS = {
   score: 'score',
   memberPreference: 'memberpreference_activity',
   spu_var: 'goods_bn',
+  ...presale.WGT_GOODS_PRESALE,
   spuName_var: 'item_name',
   sku_var: ({ spec_items, item_id }) => {
     return spec_items && spec_items.filter((i) => i.item_id == item_id)[0]?.item_bn
