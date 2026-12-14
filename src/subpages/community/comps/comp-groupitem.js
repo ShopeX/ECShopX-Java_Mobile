@@ -3,7 +3,7 @@
  * See LICENSE file for license details.
  */
 import React from 'react'
-import { ScrollView, View, Text, Button } from '@tarojs/components'
+import { ScrollView, View, Text } from '@tarojs/components'
 import { SpImage, SpPrice } from '@/components'
 import { classNames } from '@/utils'
 import { useTranslation, $t, ti } from '@/i18n'
@@ -38,10 +38,6 @@ function CompGroupItem(props) {
           <Text className={classNames('status', info.activityStatus)}>
             {info.activityStatusMsg}
           </Text>
-          <Button className='right-item' openType='share'>
-            <Text className='iconfont icon-fenxiang-01' />
-            <Text className='right-item-txt'>{$t('934ffec2.c31f48')}</Text>
-          </Button>
         </View>
       </View>
       <View className='group-item-ft'>
