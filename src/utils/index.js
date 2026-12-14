@@ -1093,3 +1093,4 @@ export { truncateDisplayName } from './truncate-display-name'
 export { getCurrencySymbol, transformTextByPoint, getDtidIdUrl } from './helper'
 
 export * from './productPresale'
+export * from './goodsDisplayPrice'

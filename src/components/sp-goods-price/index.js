@@ -2,7 +2,7 @@
  * Copyright © ShopeX （http://www.shopex.cn）. All rights reserved.
  * See LICENSE file for license details.
  */
-import React, { useEffect } from 'react'
+import React from 'react'
 import { useSelector } from 'react-redux'
 import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
@@ -13,7 +13,13 @@ import { $t } from '@/i18n'
 import './index.scss'
 
 function SpGoodsPrice(props) {
-  const { info, isPurchase = false, pointMode = false, presaleLayout = false } = props
+  const {
+    info,
+    isPurchase = false,
+    pointMode = false,
+    presaleLayout = false,
+    suppressMemberTierPrice = false
+  } = props
   const { priceSetting } = useSelector((state) => state.sys)
   const { cart_page, item_page, order_page } = priceSetting
   const {
@@ -34,7 +40,8 @@ function SpGoodsPrice(props) {
   // activity_price 为 null 时映射成 0，不能当有效活动价
   const hasActivityPrice = !isNaN(activityPrice) && Number(activityPrice) > 0
 
-  const hideMemberTierPrice = presaleLayout || isPresaleGoodsForPriceDisplay(info)
+  const hideMemberTierPrice =
+    suppressMemberTierPrice || isPresaleGoodsForPriceDisplay(info)
 
   // 会员价 / VIP / SVIP 行（预售商品不展示）
   const memberPrices = []

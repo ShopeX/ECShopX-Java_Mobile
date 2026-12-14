@@ -892,7 +892,11 @@ function EspierDetail(props) {
                 {/* 拼团、秒杀、限时特惠不显示 */}
                 {!ACTIVITY_LIST()[info.activityType] && (
                   <View className='goods-presale-price-wrap'>
-                    <SpGoodsPrice info={curItem ? curItem : info} presaleLayout />
+                    <SpGoodsPrice
+                      info={curItem ? curItem : info}
+                      presaleLayout
+                      suppressMemberTierPrice={showPresaleUi}
+                    />
                     {showPresaleUi &&
                     presaleView.mode === 'deposit' &&
                     presaleView.depositAmountCents > 0 ? (

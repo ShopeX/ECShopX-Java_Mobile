@@ -13,7 +13,7 @@ import { SpFloatLayout, SpButton, SpImage, SpPrice, SpInputNumber, SpLogin } fro
 import { addCart, updateCount, updateShopCartCount } from '@/store/slices/cart'
 import { BUY_TOOL_BTNS } from '@/consts'
 import api from '@/api'
-import { useAsyncCallback } from '@/hooks'
+import { useAsyncCallback, useLogin } from '@/hooks'
 import {
   classNames,
   showToast,
@@ -21,7 +21,8 @@ import {
   getDistributorId,
   VERSION_STANDARD,
   isWeb,
-  isWeixin
+  isWeixin,
+  resolveGoodsDisplayPrice
 } from '@/utils'
 import { selectProductSku } from '@/utils/sku-selection'
 import { useTranslation, $t, ti } from '@/i18n'
@@ -78,6 +79,10 @@ function SpSkuSelect(props) {
   const { selection, disabledSet, curItem, skuText, num, loading, minNum, subscribed, subscribeLoading } =
     state
   const { shopInfo } = useSelector((state) => state.shop)
+  const { priceSetting } = useSelector((state) => state.sys)
+  const { item_page = {} } = priceSetting || {}
+  const { member_price: enMemberPrice, svip_price: enSvipPrice } = item_page
+  const { isLogin } = useLogin()
   const dispatch = useDispatch()
   const skuDictRef = useRef({})
 
@@ -568,9 +573,13 @@ function SpSkuSelect(props) {
     : !info?.nospec && sku
     ? Math.max(0, Number(sku.presaleDepositFeeCents) || 0)
     : Math.max(0, Number(presaleView?.depositAmountCents) || 0)
-  const priceSource = curItem || info
-  const activityPrice = Number(priceSource?.activityPrice)
-  const footerPrice = !Number.isNaN(activityPrice) && activityPrice > 0 ? activityPrice : priceSource?.price
+  const priceSource = curItem || selectedSku || info
+  const footerPrice = resolveGoodsDisplayPrice(priceSource, {
+    parentInfo: info,
+    enMemberPrice,
+    enSvipPrice,
+    isLogin
+  })
   // 预售标：定金预售 / 预售（Figma 400:4026 下方的黑底小标签）
   const presaleTagText = presaleView?.isPresale
     ? presaleView.mode === 'deposit'
