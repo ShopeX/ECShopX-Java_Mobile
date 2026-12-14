@@ -12,6 +12,28 @@ import { $t } from '@/i18n'
 import reject from 'lodash/reject'
 // import * as qiniu from 'qiniu-js'
 
+/** 换 token / 表单 name：小程序与 H5 统一使用 UUID，避免路径末段不一致 */
+function createUploadFilename() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
+function resolveUploadFilename(item) {
+  if (item?.uploadFilename) {
+    return item.uploadFilename
+  }
+  if (!item?.url) {
+    return createUploadFilename()
+  }
+  return item.url.slice(item.url.lastIndexOf('/') + 1)
+}
+
 const getToken = (params, uploadOptions = {}) => {
   const { useMallToken, useMerchantUpload, ...tokenQueryExtra } = uploadOptions
   const mergedParams = { ...params, ...tokenQueryExtra }
@@ -53,7 +75,7 @@ function xUploadFile({ host, formData }) {
 const upload = {
   aliUpload: async (item, tokenRes) => {
     const { accessid, dir, host, policy, signature, filetype } = tokenRes
-    const filename = item.url.slice(item.url.lastIndexOf('/') + 1)
+    const filename = resolveUploadFilename(item)
     if (isWeb) {
       const formData = new FormData()
       formData.append('key', dir)
@@ -72,7 +94,7 @@ const upload = {
         filetype
       }
     } else {
-      const filename = item.url.slice(item.url.lastIndexOf('/') + 1)
+      const filename = resolveUploadFilename(item)
       const updata = {
         url: host,
         filePath: item.url,
@@ -150,7 +172,7 @@ const upload = {
   },
   localUpload: async (item, tokenRes, uploadOptions = {}) => {
     const { filetype, domain } = tokenRes
-    const filename = item.url.slice(item.url.lastIndexOf('/') + 1)
+    const filename = resolveUploadFilename(item)
     const bearer = uploadOptions.useMallToken
       ? Taro.getStorageSync(SG_TOKEN) || S.get(SG_TOKEN, true)
       : S.getAuthToken()
@@ -302,7 +324,8 @@ const uploadImageFn = async (imgFiles, filetype = 'image', uploadOptions = {}) =
       break
     }
     try {
-      const filename = item.url.slice(item.url.lastIndexOf('/') + 1)
+      const filename = createUploadFilename()
+      item.uploadFilename = filename
       const { driver, token } = await getToken({ filetype, filename }, uploadOptions)
       const uploadType = getUploadFun(driver)
       // console.log('----uploadType----', uploadType)
@@ -313,17 +336,17 @@ const uploadImageFn = async (imgFiles, filetype = 'image', uploadOptions = {}) =
       )
       console.log(uploadType)
       if (filetype == 'videos' && item.thumb) {
-        const _thumb = {
-          url: item.thumb
+        const thumbItem = {
+          url: item.thumb,
+          uploadFilename: createUploadFilename()
         }
-        const thumbFileName = _thumb.url.slice(_thumb.url.lastIndexOf('/') + 1)
         const thumbRes = await getToken(
-          { filetype: 'image', filename: thumbFileName },
+          { filetype: 'image', filename: thumbItem.uploadFilename },
           uploadOptions
         )
         const thumbUploadType = getUploadFun(thumbRes.driver)
         const thumbImg = await upload[thumbUploadType](
-          { url: _thumb.url },
+          thumbItem,
           { ...thumbRes.token, filetype: 'image' },
           uploadOptions
         )
