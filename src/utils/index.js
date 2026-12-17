@@ -779,6 +779,13 @@ const getCurrentShopId = () => {
   return distributor_id
 }
 
+const getRegistrationAttribution = () => {
+  const distributorId = getCurrentShopId()
+  return {
+    ...(Number(distributorId) > 0 ? { distributor_id: distributorId } : {})
+  }
+}
+
 const getDistributorId = (_dtid) => {
   const { shop } = store.getState()
   const {
@@ -1074,6 +1081,7 @@ export {
   resolveStringifyParams,
   resolveUrlParamsParse,
   getCurrentShopId,
+  getRegistrationAttribution,
   getMemberLevel,
   getMobAppExtraData
 }

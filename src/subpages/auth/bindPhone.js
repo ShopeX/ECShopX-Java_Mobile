@@ -7,7 +7,7 @@ import { View, Text, Image } from '@tarojs/components'
 import Taro, { getCurrentInstance, useDidShow } from '@tarojs/taro'
 import { SpPage, SpInput as AtInput } from '@/components'
 import { SpTimer } from '@/subpages/components'
-import { classNames, validate, showToast, tokenParseH5 } from '@/utils'
+import { classNames, validate, showToast, tokenParseH5, getRegistrationAttribution } from '@/utils'
 import { AtForm, AtButton } from 'taro-ui'
 import { useLogin } from '@/hooks'
 import api from '@/api'
@@ -97,7 +97,8 @@ const PageBindPhone = () => {
         check_type,
         vcode,
         union_id: unionid,
-        user_type: user_type || trustlogin_tag || 'wechat'
+        user_type: user_type || trustlogin_tag || 'wechat',
+        ...getRegistrationAttribution()
       })
       const { is_new } = tokenParseH5(token)
 

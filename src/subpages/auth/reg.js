@@ -7,7 +7,7 @@ import Taro, { getCurrentInstance } from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
 import { SpPage, SpCheckbox, SpInput as AtInput } from '@/components'
 import { SpTimer } from '@/subpages/components'
-import { classNames, validate, showToast } from '@/utils'
+import { classNames, validate, showToast, getRegistrationAttribution } from '@/utils'
 import { useSelector } from 'react-redux'
 import { AtForm, AtButton } from 'taro-ui'
 import api from '@/api'
@@ -194,6 +194,7 @@ const Reg = () => {
   }
 
   const handleSubmit = async () => {
+    const registrationAttribution = getRegistrationAttribution()
     const hint = resolveRegFormHint()
     if (hint) {
       showToast(hint)
@@ -228,6 +229,7 @@ const Reg = () => {
           vcode,
           sex: 0,
           user_type: 'local',
+          ...registrationAttribution,
           ...(Number(distributorId) > 0 ? { distributor_id: distributorId } : {})
         })
         const routerParams = getCurrentInstance()?.router?.params || {}
@@ -250,7 +252,8 @@ const Reg = () => {
         token: imgInfo.imageToken,
         yzm,
         sex: 0,
-        user_type: 'local'
+        user_type: 'local',
+        ...registrationAttribution
       }
       if (defaultMemberGradeId != null && defaultMemberGradeId !== '') {
         emailPayload.grade_id = defaultMemberGradeId

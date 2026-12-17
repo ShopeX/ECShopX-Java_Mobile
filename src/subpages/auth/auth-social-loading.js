@@ -5,7 +5,7 @@
 import React, { useEffect } from 'react'
 import Taro, { getCurrentInstance } from '@tarojs/taro'
 import { SpPage, SpLoading } from '@/components'
-import { classNames } from '@/utils'
+import { classNames, getRegistrationAttribution } from '@/utils'
 import api from '@/api'
 import { useLogin } from '@/hooks'
 import { useTranslation, $t } from '@/i18n'
@@ -41,7 +41,8 @@ const AuthSocialLoading = () => {
     const { token } = await api.wx.socialLoginH5({
       code: oauthCode,
       trustlogin_tag,
-      auth_type: 'social_oauth'
+      auth_type: 'social_oauth',
+      ...getRegistrationAttribution()
     })
 
     setTokenAndRedirect(token, async () => {

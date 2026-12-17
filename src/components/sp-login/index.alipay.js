@@ -8,7 +8,7 @@ import { View, Button } from '@tarojs/components'
 import { AtButton, AtCurtain } from 'taro-ui'
 import S from '@/spx'
 import api from '@/api'
-import { classNames, showToast, alipayAutoLogin } from '@/utils'
+import { classNames, showToast, alipayAutoLogin, getCurrentShopId } from '@/utils'
 
 import { SpPrivacyModal, SpImage } from '@/components'
 import { useLogin, useLocation } from '@/hooks'
@@ -77,6 +77,8 @@ function SpLogin(props, ref) {
         encryptedData,
         auth_type: 'aliapp'
       }
+      const currentShopId = getCurrentShopId()
+      if (Number(currentShopId) > 0) params.distributor_id = currentShopId
       Taro.showLoading({ title: '' })
 
       try {
