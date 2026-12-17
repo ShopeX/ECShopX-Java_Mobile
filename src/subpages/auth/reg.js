@@ -100,6 +100,7 @@ const Reg = () => {
   } = state
 
   const { colorPrimary } = useSelector((state) => state.sys)
+  const distributorId = useSelector((state) => state.shop?.shopInfo?.distributor_id)
 
   const handleInputChange = (name) => (val) => {
     setState((state) => {
@@ -226,7 +227,8 @@ const Reg = () => {
           password,
           vcode,
           sex: 0,
-          user_type: 'local'
+          user_type: 'local',
+          ...(Number(distributorId) > 0 ? { distributor_id: distributorId } : {})
         })
         const routerParams = getCurrentInstance()?.router?.params || {}
         showToast(pickRegisterSuccessToast(regRes, $t('4e9d53b5.6506a9')), () => {
