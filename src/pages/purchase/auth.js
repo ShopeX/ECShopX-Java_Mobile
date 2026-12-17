@@ -6,7 +6,7 @@ import Taro from '@tarojs/taro'
 import React, { useState, useEffect, useRef } from 'react'
 import { View, Text, Button } from '@tarojs/components'
 import { SpPrivacyModal, SpPage } from '@/components'
-import { showToast, classNames, VERSION_IN_PURCHASE } from '@/utils'
+import { showToast, classNames, VERSION_IN_PURCHASE, getCurrentShopId } from '@/utils'
 import { useLogin } from '@/hooks'
 import S from '@/spx'
 import entryLaunch from '@/utils/entryLaunch'
@@ -294,6 +294,8 @@ function PurchaseAuth() {
           auth_type: 'wxapp',
           invite_code
         }
+        const currentShopId = getCurrentShopId()
+        if (Number(currentShopId) > 0) sparams.distributor_id = currentShopId
         const { token } = await api.wx.newlogin(sparams)
         if (!token) {
           throw new Error('NEW_LOGIN_NO_TOKEN')

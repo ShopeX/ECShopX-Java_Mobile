@@ -12,7 +12,7 @@ import { updateUserInfo } from '@/store/slices/user'
 import { connect } from 'react-redux'
 import S from '@/spx'
 import api from '@/api'
-import { classNames, navigateTo, validate, showToast, tokenParseH5 } from '@/utils'
+import { classNames, navigateTo, validate, showToast, tokenParseH5, getRegistrationAttribution } from '@/utils'
 import { $t, i18n } from '@/i18n'
 import { CompOtherLogin, CompPasswordInput, CompInputPhone } from './comps'
 import {
@@ -473,6 +473,7 @@ export default class Login extends Component {
       params['latest_monitor_id'] = latest_monitor_id
     }
 
+    Object.assign(params, getRegistrationAttribution())
     const loginPayload = accountMode === 'email' ? { ...params, showError: false } : params
 
     try {

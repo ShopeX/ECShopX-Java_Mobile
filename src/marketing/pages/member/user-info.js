@@ -11,7 +11,7 @@ import { $t, ti } from '@/i18n'
 import { AtForm, AtButton } from 'taro-ui'
 import { SpToast, SpNavBar, FormIdCollector, SpCheckbox, SpInput as AtInput } from '@/components'
 import { SpTimer } from '@/subpages/components'
-import { classNames, isString, isArray } from '@/utils'
+import { classNames, isString, isArray, getCurrentShopId } from '@/utils'
 import { Tracker } from '@/service'
 import S from '@/spx'
 import api from '@/api'
@@ -161,6 +161,8 @@ class Reg extends Component {
     })
 
     try {
+      const currentShopId = getCurrentShopId()
+      if (Number(currentShopId) > 0) data.distributor_id = currentShopId
       if (isWeapp) {
         const uid = Taro.getStorageSync('distribution_shop_id')
         const { union_id, open_id } = this.$instance?.router?.params
