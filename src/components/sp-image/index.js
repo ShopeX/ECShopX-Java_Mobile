@@ -16,13 +16,26 @@ function getImageCdnBase() {
   return process.env.APP_IMAGE_CDN || ''
 }
 
+/** 购物车等接口常把 pics 直接当 src 传入（数组 / {url}），先收成字符串 */
+function normalizeImageSrc(src) {
+  if (Array.isArray(src)) {
+    return normalizeImageSrc(src.find(Boolean))
+  }
+  if (src && typeof src === 'object') {
+    return normalizeImageSrc(src.url || src.src || src.pic || '')
+  }
+  return src
+}
+
 /**
  * 清洗图片地址：接口里偶有被多余引号包裹的脏数据（如 `"https://xxx.png`），
  * 不过滤会被当成相对路径拼到 CDN 后面，最终 404。
  */
 function sanitizeImageSrc(src) {
-  if (typeof src !== 'string') return src
-  return src.trim().replace(/^["'\s]+/, '').replace(/["'\s]+$/, '')
+  const normalized = normalizeImageSrc(src)
+  if (normalized == null || normalized === '') return ''
+  const str = typeof normalized === 'string' ? normalized : String(normalized)
+  return str.trim().replace(/^["'\s]+/, '').replace(/["'\s]+$/, '')
 }
 
 function isAbsoluteImageSrc(src) {
@@ -33,22 +46,24 @@ function isAbsoluteImageSrc(src) {
 
 /** 相对路径拼接 CDN，避免双斜杠；无 CDN 时保留以 / 开头的路径 */
 function joinImageCdn(src) {
-  const path = (src || 'default_img.png').replace(/^\/+/, '')
+  const raw = typeof src === 'string' && src ? src : 'default_img.png'
+  const path = raw.replace(/^\/+/, '')
   const base = getImageCdnBase().replace(/\/+$/, '')
   if (!base) {
-    return src?.startsWith('/') ? src : `/${path}`
+    return raw.startsWith('/') ? raw : `/${path}`
   }
   return `${base}/${path}`
 }
 
 function resolveImageSrc(src) {
-  if (!src) {
+  const normalized = normalizeImageSrc(src)
+  if (!normalized) {
     return joinImageCdn('default_img.png')
   }
-  if (isBase64(src)) {
-    return src
+  if (isBase64(normalized)) {
+    return typeof normalized === 'string' ? normalized : String(normalized)
   }
-  const trimmed = sanitizeImageSrc(src)
+  const trimmed = sanitizeImageSrc(normalized)
   if (!trimmed) {
     return joinImageCdn('default_img.png')
   }
