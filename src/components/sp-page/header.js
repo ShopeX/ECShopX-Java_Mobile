@@ -155,12 +155,22 @@ const CustomNavigationHeader = memo((props) => {
     return truncateDisplayName(name, 4)
   }, [])
 
+  const navTitle =
+    title ||
+    pageConfig?.wgtName ||
+    getCurrentInstance()?.page?.config?.navigationBarTitleText ||
+    appName
+
   const renderNearby = useCallback(() => {
     const rawName = VERSION_STANDARD
       ? shopInfo?.name || shopInfo?.store_name || $t('cb50ec48.0d7757')
       : nearbyText || $t('cb50ec48.e9a36d')
     return (
-      <View className='title-function nearby-function' onClick={handleNearbyClick}>
+      <View
+        className='title-function nearby-function'
+        onClick={handleNearbyClick}
+        style={{ color: pageConfig?.titleColor }}
+      >
         <Text className='nearby-function-text'>{formatNearbyName(rawName)}</Text>
         <Text className='nearby-function-icon iconfont icon-arrowDown' />
       </View>
@@ -170,6 +180,7 @@ const CustomNavigationHeader = memo((props) => {
     nearbyText,
     shopInfo?.name,
     shopInfo?.store_name,
+    pageConfig?.titleColor,
     i18n.language,
     formatNearbyName
   ])
@@ -193,13 +204,12 @@ const CustomNavigationHeader = memo((props) => {
   }, [pageConfig?.showSearchButton, searchButtonStyle, i18n.language])
 
   const renderTitleText = useCallback(() => {
-    const navTitle = title || appName
     return (
       <Text className='title-text' style={titleTextStyle()}>
         {navTitle}
       </Text>
     )
-  }, [title, appName, titleTextStyle])
+  }, [navTitle, titleTextStyle])
 
   const renderTitleImage = useCallback(() => {
     if (!pageConfig?.titleBackgroundImage) return null
@@ -214,12 +224,6 @@ const CustomNavigationHeader = memo((props) => {
   }, [pageConfig?.titleBackgroundImage])
 
   const hasNearby = showFunctionArea && functionAreaType === 'nearby'
-
-  const navTitle =
-    title ||
-    pageConfig?.wgtName ||
-    getCurrentInstance()?.page?.config?.navigationBarTitleText ||
-    appName
 
   const customNav =
     typeof renderNavigation === 'function'
