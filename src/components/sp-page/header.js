@@ -74,11 +74,10 @@ const CustomNavigationHeader = memo((props) => {
     immersiveScrollRevealBgColor
   ])
 
-  const containerStyle = useCallback(() => {
-    return {
-      color: pageConfig?.titleColor
-    }
-  }, [pageConfig])
+  const titleTextStyle = useCallback(() => {
+    const color = pageConfig?.titleColor
+    return styleNames(color ? { color } : { color: '#333' })
+  }, [pageConfig?.titleColor])
 
   const showFunctionArea =
     pageConfig?.pTitleHotSetting?.type && pageConfig.pTitleHotSetting.type !== 'none'
@@ -200,8 +199,12 @@ const CustomNavigationHeader = memo((props) => {
 
   const renderTitleText = useCallback(() => {
     const navTitle = title || appName
-    return <Text className='title-text'>{navTitle}</Text>
-  }, [title, pageConfig?.wgtName, appName])
+    return (
+      <Text className='title-text' style={titleTextStyle()}>
+        {navTitle}
+      </Text>
+    )
+  }, [title, appName, titleTextStyle])
 
   const renderTitleImage = useCallback(() => {
     if (!pageConfig?.titleBackgroundImage) return null
@@ -262,8 +265,7 @@ const CustomNavigationHeader = memo((props) => {
                     'flex-grow': '0',
                     'flex-shrink': '1',
                     'box-sizing': 'border-box'
-                  }),
-              ...(showHeaderContent ? containerStyle() : {})
+                  })
             })}
           >
             {showNavitionLeft && (
