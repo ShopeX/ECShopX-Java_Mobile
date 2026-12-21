@@ -160,11 +160,7 @@ const CustomNavigationHeader = memo((props) => {
       ? shopInfo?.name || shopInfo?.store_name || $t('cb50ec48.0d7757')
       : nearbyText || $t('cb50ec48.e9a36d')
     return (
-      <View
-        className='title-function nearby-function'
-        onClick={handleNearbyClick}
-        style={{ color: pageConfig?.titleColor }}
-      >
+      <View className='title-function nearby-function' onClick={handleNearbyClick}>
         <Text className='nearby-function-text'>{formatNearbyName(rawName)}</Text>
         <Text className='nearby-function-icon iconfont icon-arrowDown' />
       </View>
@@ -174,7 +170,6 @@ const CustomNavigationHeader = memo((props) => {
     nearbyText,
     shopInfo?.name,
     shopInfo?.store_name,
-    pageConfig?.titleColor,
     i18n.language,
     formatNearbyName
   ])
