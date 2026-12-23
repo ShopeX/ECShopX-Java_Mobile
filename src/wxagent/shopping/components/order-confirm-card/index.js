@@ -3,7 +3,8 @@
  * See LICENSE file for license details.
  *
  * 原子组件：订单确认卡片。承接 createOrder 的 structuredContent + _meta。
- * 订单已在服务端创建（含 orderId），点击「确认支付」-> 上行并指定下一步 payOrder，
+ * 承接 create-then-pay（含 orderId）或 pay-then-create（checkout 载荷、可无 orderId）。
+ * 点击「确认支付」-> 上行并指定下一步 payOrder，
  * 由 payOrder 原子接口在客户端运行时调用 wx.requestPayment 拉起微信收银台。
  */
 Component({
@@ -15,7 +16,11 @@ Component({
     amount: null,
     addressText: '',
     payType: '',
-    payChannel: ''
+    payChannel: '',
+    payThenCreate: false,
+    checkout_params: null,
+    checkout_order_data: null,
+    totalFee: null
   },
   lifetimes: {
     created: function () {
@@ -35,14 +40,39 @@ Component({
           amount: sc.amount != null ? sc.amount : null,
           addressText: sc.addressText || '',
           payType: meta.payType || '',
-          payChannel: meta.payChannel || ''
+          payChannel: meta.payChannel || '',
+          payThenCreate: !!sc.payThenCreate,
+          checkout_params: sc.checkout_params || null,
+          checkout_order_data: sc.checkout_order_data || null,
+          totalFee: sc.totalFee != null ? sc.totalFee : null
         })
       })
     }
   },
   methods: {
     onPay: function () {
-      if (!this._modelCtx || !this.data.orderId) return
+      var d = this.data
+      var canPay =
+        d.orderId ||
+        (d.checkout_params && d.checkout_order_data)
+      if (!this._modelCtx || !canPay) return
+      var payArgs = {
+        amount: d.amount,
+        title: d.title,
+        payType: d.payType,
+        payChannel: d.payChannel
+      }
+      if (d.orderId) {
+        payArgs.orderId = d.orderId
+      }
+      if (d.payThenCreate) {
+        payArgs.payThenCreate = true
+        payArgs.checkout_params = d.checkout_params
+        payArgs.checkout_order_data = d.checkout_order_data
+        if (d.totalFee != null) {
+          payArgs.totalFee = d.totalFee
+        }
+      }
       this._modelCtx.sendFollowUpMessage({
         content: [
           { type: 'text', text: '确认支付' },
@@ -50,13 +80,7 @@ Component({
             type: 'api/call',
             data: {
               name: 'payOrder',
-              arguments: {
-                orderId: this.data.orderId,
-                amount: this.data.amount,
-                title: this.data.title,
-                payType: this.data.payType,
-                payChannel: this.data.payChannel
-              }
+              arguments: payArgs
             }
           }
         ]

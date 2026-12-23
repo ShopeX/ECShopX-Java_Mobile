@@ -9,9 +9,12 @@
  *   2) wx.requestPayment 拉起收银台；
  *   3) 成功后查询订单详情确认状态（GET /order/{order_id}），产出支付成功卡片。
  *
+ * 先付后建（order_created=false）：可无 orderId，须携带 createOrder 返回的 checkout_params / checkout_order_data。
+ *
  * 注意：真实交易，禁止 mock 成功；支付失败/取消一律返回 isError，由用户重新发起。
  */
 var http = require('../lib/request')
+var checkoutPtC = require('../lib/checkoutPayThenCreate')
 
 function fen2yuan(v) {
   var n = Number(v)
@@ -41,62 +44,106 @@ function requestPayment(params) {
   })
 }
 
+function hasCheckoutPayloads(args) {
+  return !!(args && args.checkout_params && args.checkout_order_data)
+}
+
 async function payOrder(args) {
   args = args || {}
   var orderId = args.orderId
-  if (!orderId) {
+  var payThenCreate = !!args.payThenCreate || (hasCheckoutPayloads(args) && !orderId)
+
+  if (!orderId && !hasCheckoutPayloads(args)) {
     return {
       isError: true,
-      content: [{ type: 'text', text: '缺少 orderId，无法支付。orderId 必须来自 createOrder 返回值，禁止编造。' }]
+      content: [
+        {
+          type: 'text',
+          text: '缺少 orderId 或结算支付参数，无法支付。参数必须来自 createOrder 返回值，禁止编造。'
+        }
+      ]
     }
   }
 
+  var orderInfo = {
+    payThenCreate: payThenCreate,
+    order_id: orderId,
+    checkout_params: args.checkout_params,
+    checkout_order_data: args.checkout_order_data,
+    total_fee: args.totalFee != null ? args.totalFee : args.total_fee,
+    pay_type: args.payType || 'wxpay',
+    order_type: 'normal'
+  }
+
+  var baseQuery = {
+    pay_type: args.payType || 'wxpay',
+    pay_channel: args.payChannel || 'wx_lite',
+    order_type: 'normal'
+  }
+  if (orderId) {
+    baseQuery.order_id = orderId
+  }
+
+  async function invokePayment(patch) {
+    var payload = checkoutPtC.buildCashierPaymentQuery(baseQuery, orderInfo, patch || {})
+    return http.request({ url: '/payment', method: 'POST', data: payload })
+  }
+
   // 1. 取微信支付参数（与 usePayment#weappPay 一致）
-  // pay_type/pay_channel 由 createOrder 解析后透传，缺省兜底 wxpay/wx_lite
   var payParams
   try {
-    payParams = await http.request({
-      url: '/payment',
-      method: 'POST',
-      data: {
-        pay_type: args.payType || 'wxpay',
-        pay_channel: args.payChannel || 'wx_lite',
-        order_id: orderId,
-        order_type: 'normal'
-      }
-    })
+    payParams = await resolveCheckoutPaymentResponseChain(invokePayment, orderInfo)
   } catch (e) {
+    if (e instanceof checkoutPtC.CheckoutPaymentRedirectError) {
+      return {
+        isError: false,
+        content: [
+          {
+            type: 'text',
+            text: '已按用户选择处理上一笔订单，当前支付流程已结束。如需继续购买请重新发起下单。'
+          }
+        ]
+      }
+    }
     return {
       isError: true,
       content: [{ type: 'text', text: '获取支付参数失败：' + (e.message || '未知错误') + '。请引导用户稍后重试。' }]
     }
   }
 
+  orderInfo = checkoutPtC.mergePaymentOrderId(orderInfo, payParams)
+  orderId = orderInfo.order_id || orderId
+
   // 2. 拉起微信收银台
   try {
     await requestPayment(payParams || {})
   } catch (e) {
+    var cancelText = payThenCreate
+      ? '支付未完成（用户取消或失败）。请引导用户在卡片上重新点击「确认支付」重试，禁止宣称已生成正式订单或已支付成功。'
+      : '支付未完成（用户取消或失败）。订单已生成但未支付，请引导用户在卡片上重新点击「确认支付」，禁止宣称已支付成功。'
     return {
       isError: true,
-      content: [
-        {
-          type: 'text',
-          text: '支付未完成（用户取消或失败）。订单已生成但未支付，请引导用户在卡片上重新点击「确认支付」，禁止宣称已支付成功。'
-        }
-      ]
+      content: [{ type: 'text', text: cancelText }]
     }
+  }
+
+  if (!orderId) {
+    orderInfo = checkoutPtC.mergePaymentOrderId(orderInfo, payParams)
+    orderId = orderInfo.order_id
   }
 
   // 3. 查询订单状态确认（GET /order/{order_id}）
   var paidAmount = args.amount
   var title = args.title || ''
-  try {
-    var od = await http.request({ url: '/order/' + orderId, method: 'GET' })
-    od = od || {}
-    if (fen2yuan(od.total_fee) != null) paidAmount = fen2yuan(od.total_fee)
-    title = od.title || od.item_name || title
-  } catch (e) {
-    /* 查询失败不影响已支付结果展示 */
+  if (orderId) {
+    try {
+      var od = await http.request({ url: '/order/' + orderId, method: 'GET' })
+      od = od || {}
+      if (fen2yuan(od.total_fee) != null) paidAmount = fen2yuan(od.total_fee)
+      title = od.title || od.item_name || title
+    } catch (e) {
+      /* 查询失败不影响已支付结果展示 */
+    }
   }
 
   return {
@@ -105,21 +152,28 @@ async function payOrder(args) {
       {
         type: 'text',
         text:
-          '支付成功，订单 ' +
-          orderId +
-          ' 已完成支付' +
+          '支付成功' +
+          (orderId ? '，订单 ' + orderId + ' 已完成支付' : '') +
           (paidAmount != null ? '（实付 ' + paidAmount + ' 元）' : '') +
           '。接下来为用户展示支付成功卡片，并简短告知用户支付成功、商家将尽快发货。'
       }
     ],
     structuredContent: {
-      orderId: orderId,
+      orderId: orderId || '',
       paidAmount: paidAmount,
       status: 'paid',
       payTime: new Date().toISOString()
     },
     _meta: { title: title }
   }
+}
+
+async function resolveCheckoutPaymentResponseChain(invokePayment, orderInfo) {
+  var res = await invokePayment({})
+  return checkoutPtC.resolveCheckoutPaymentResponse(res, {
+    orderInfo: orderInfo,
+    invokePayment: invokePayment
+  })
 }
 
 module.exports = payOrder

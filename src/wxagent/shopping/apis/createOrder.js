@@ -17,6 +17,7 @@
  */
 var http = require('../lib/request')
 var config = require('../lib/config')
+var checkoutPtC = require('../lib/checkoutPayThenCreate')
 
 function fen2yuan(v) {
   var n = Number(v)
@@ -126,8 +127,22 @@ async function createOrder(args) {
   }
   var orderRes = await http.request({ url: '/order_new', method: 'POST', data: orderPayload })
   orderRes = orderRes || {}
+  var payThenCreate = checkoutPtC.isPayThenCreateCreateResponse(orderRes)
   var orderId = orderRes.order_id || orderRes.orderId
-  if (!orderId) {
+
+  if (payThenCreate) {
+    if (!orderRes.checkout_params || !orderRes.checkout_order_data) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: '结算准备失败（缺少支付所需参数），请引导用户稍后重试或检查商品与地址。'
+          }
+        ]
+      }
+    }
+  } else if (!orderId) {
     return {
       isError: true,
       content: [{ type: 'text', text: '创建订单失败，请引导用户稍后重试或检查商品与地址。' }]
@@ -150,30 +165,53 @@ async function createOrder(args) {
     (addr.county || '') +
     (addr.adrdetail || '')
 
-  return {
-    isError: false,
-    content: [
-      {
-        type: 'text',
-        text:
-          '订单已生成：' +
-          title +
-          ' ×' +
-          num +
-          (amount != null ? '，应付 ' + amount + ' 元' : '') +
-          '，寄送至 ' +
-          addressText +
-          '。接下来为用户展示订单确认卡片，引导用户点击「确认支付」完成支付。订单尚未支付，禁止宣称已支付成功。'
-      }
-    ],
-    structuredContent: {
+  var leadText
+  var structuredContent
+  if (payThenCreate) {
+    leadText =
+      '结算信息已就绪：' +
+      title +
+      ' ×' +
+      num +
+      (amount != null ? '，应付 ' + amount + ' 元' : '') +
+      '，寄送至 ' +
+      addressText +
+      '。尚未生成正式订单号，请展示订单确认卡片并引导用户点击「确认支付」；支付成功后方会创建订单。禁止宣称已有正式未支付订单或已支付成功。'
+    structuredContent = {
+      payThenCreate: true,
+      checkout_params: orderRes.checkout_params,
+      checkout_order_data: orderRes.checkout_order_data,
+      totalFee: orderRes.total_fee,
+      title: title,
+      num: num,
+      amount: amount,
+      addressText: addressText,
+      status: 'checkout_ready'
+    }
+  } else {
+    leadText =
+      '订单已生成：' +
+      title +
+      ' ×' +
+      num +
+      (amount != null ? '，应付 ' + amount + ' 元' : '') +
+      '，寄送至 ' +
+      addressText +
+      '。接下来为用户展示订单确认卡片，引导用户点击「确认支付」完成支付。订单尚未支付，禁止宣称已支付成功。'
+    structuredContent = {
       orderId: orderId,
       title: title,
       num: num,
       amount: amount,
       addressText: addressText,
       status: 'created'
-    },
+    }
+  }
+
+  return {
+    isError: false,
+    content: [{ type: 'text', text: leadText }],
+    structuredContent: structuredContent,
     _meta: { image: image, payType: pay.payType, payChannel: pay.payChannel }
   }
 }
