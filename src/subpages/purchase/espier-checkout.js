@@ -41,6 +41,11 @@ import {
   getMemberTaskShareParams,
   clearMemberTaskShareParams
 } from '@/utils/memberTaskShare'
+import {
+  normalizeH5CreateOrderInfo,
+  pruneFreightPreviewResponse,
+  startCheckoutPaymentFlow
+} from '@/utils/checkoutPayThenCreate'
 import { initialState } from './const'
 import SpPurchaseDeliver from './comps/sp-purchase-deliver'
 import './espier-checkout.scss'
@@ -369,8 +374,8 @@ function PurchaseCheckout(props) {
           ...params,
           pay_type: isAPP() ? payType : TRANSFORM_PAYTYPE()[payType]
         })
-        orderInfo = h5ResInfo
-        orderId = h5ResInfo.order_id
+        orderInfo = normalizeH5CreateOrderInfo(h5ResInfo, params)
+        orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
         setState((draft) => {
@@ -401,7 +406,7 @@ function PurchaseCheckout(props) {
       draft.submitLoading = false
     })
 
-    if ((totalInfo?.prescription_status ?? 0) != 0) {
+    if (!orderInfo?.payThenCreate && (totalInfo?.prescription_status ?? 0) != 0) {
       Taro.redirectTo({
         url: `/subpages/prescription/prescription-information?order_id=${orderId}`
       })
@@ -409,31 +414,20 @@ function PurchaseCheckout(props) {
       return
     }
 
-    // 储值支付、积分抵扣或预充点数
-    if (payType === 'deposit' || params.pay_type == 'point' || params.pay_type == 'prepaid_point') {
+    if (
+      !orderInfo?.payThenCreate &&
+      (payType === 'deposit' || params.pay_type == 'point' || params.pay_type == 'prepaid_point')
+    ) {
       Taro.redirectTo({ url: `/pages/cart/cashier-result?order_id=${orderId}` })
-    } else {
-      if (
-        params.pay_type == 'wxpayjs' ||
-        (params.pay_type == 'adapay' && params.pay_channel == 'wx_pub' && isWxWeb)
-      ) {
-        // 微信客户端code授权
-        const loc = window.location
-        // const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-result?order_id=${orderId}`
-        const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?order_id=${orderId}`
-        let { redirect_url } = await api.wx.getredirecturl({ url })
-        window.location.href = redirect_url
-      } else {
-        cashierPayment(
-          {
-            ...params,
-            // 活动类型：拼团
-            activityType: type
-          },
-          orderInfo
-        )
-      }
+      return
     }
+
+    await startCheckoutPaymentFlow({
+      orderInfo,
+      submitParams: params,
+      activityType: type,
+      cashierPayment
+    })
   }
 
   const handleSwitchExpress = ({ receipt_type, distributor_info, address_info }) => {
@@ -483,7 +477,7 @@ function PurchaseCheckout(props) {
     // calc.current = true
     const cus_parmas = await getParamsInfo()
 
-    const orderRes = await api.cart.total(cus_parmas)
+    const orderRes = pruneFreightPreviewResponse(await api.cart.total(cus_parmas))
     Taro.hideLoading()
     const {
       items,

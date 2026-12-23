@@ -8,6 +8,7 @@ import Taro from '@tarojs/taro'
 import { SpPage } from '@/components'
 import api from '@/api'
 import * as dianwuApi from '@/api/dianwu'
+import { buildShopadminPaymentQuery, getDianwuCheckoutSession } from '@/utils/checkoutPayThenCreate'
 
 import { SG_ROUTER_PARAMS } from '@/consts'
 
@@ -23,10 +24,16 @@ function Payment() {
     if (errMsg == 'scanCode:ok') {
       try {
         console.log(`handleClickScanCode:`, result)
-        const { trade_info } = await dianwuApi.orderPayment({
-          order_id,
-          auth_code: result
-        })
+        const session = getDianwuCheckoutSession(order_id)
+        const { trade_info } = await dianwuApi.orderPayment(
+          buildShopadminPaymentQuery(
+            {
+              order_id,
+              auth_code: result
+            },
+            session
+          )
+        )
         Taro.redirectTo({
           url: `/subpages/dianwu/collection-result?order_id=${order_id}&trade_id=${trade_info.trade_id}`
         })

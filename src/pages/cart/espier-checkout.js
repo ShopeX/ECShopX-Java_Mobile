@@ -61,6 +61,11 @@ import qs from 'qs'
 import S from '@/spx'
 import { useTranslation, $t, ti } from '@/i18n'
 
+import {
+  normalizeH5CreateOrderInfo,
+  pruneFreightPreviewResponse,
+  startCheckoutPaymentFlow
+} from '@/utils/checkoutPayThenCreate'
 import { initialState } from './const'
 import CompSelectPackage from './comps/comp-selectpackage'
 import CompPointUse from './comps/comp-pointuse'
@@ -448,8 +453,8 @@ function CartCheckout(props) {
     let orderId
     try {
       const resOrderInfo = await api.trade.h5create(params)
-      orderInfo = resOrderInfo
-      orderId = resOrderInfo.order_id
+      orderInfo = normalizeH5CreateOrderInfo(resOrderInfo, params)
+      orderId = orderInfo.order_id
       clearMemberTaskShareParams()
     } catch (e) {
       setState((draft) => {
@@ -471,7 +476,7 @@ function CartCheckout(props) {
       draft.submitLoading = false
     })
 
-    if (!totalInfo?.prescription_status == 0) {
+    if (!orderInfo?.payThenCreate && !totalInfo?.prescription_status == 0) {
       Taro.redirectTo({
         url: `/subpages/prescription/prescription-information?order_id=${orderId}`
       })
@@ -479,37 +484,19 @@ function CartCheckout(props) {
       return
     }
 
-    if (
-      params.pay_type == 'wxpayjs' ||
-      ((params.pay_type == 'bspay' || params.pay_type == 'adapay') &&
-        params.pay_channel == 'wx_pub' &&
-        isWxWeb)
-    ) {
-      /* 调试：公众号 JSAPI(wxpayjs) — 下单成功 → 跳转 OAuth/收银台前暂停 */
-      // eslint-disable-next-line no-debugger
-      debugger
-      // 微信客户端code授权
-      const loc = window.location
-      // const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-result?order_id=${orderId}`
-      const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?order_id=${orderId}`
-      let { redirect_url } = await api.wx.getredirecturl({ url })
-      window.location.href = redirect_url
-    } else {
-      cashierPayment(
-        {
-          ...params,
-          // 活动类型：拼团
-          activityType: type,
-          pageType: 'checkout'
-        },
-        orderInfo,
-        () => {
-          entryLaunch.postGuideUV()
-          entryLaunch.postGuideUVBind()
-          entryLaunch.postGuideTask()
-        }
-      )
-    }
+    await startCheckoutPaymentFlow({
+      orderInfo,
+      submitParams: params,
+      activityType: type,
+      pageType: 'checkout',
+      cashierPayment,
+      source: source,
+      onSuccess: () => {
+        entryLaunch.postGuideUV()
+        entryLaunch.postGuideUVBind()
+        entryLaunch.postGuideTask()
+      }
+    })
   }
 
   const handleSwitchExpress = ({ receipt_type, distributor_info, address_info }) => {
@@ -841,7 +828,7 @@ function CartCheckout(props) {
     let orderRes = presetOrderRes
     if (!orderRes) {
       try {
-        orderRes = await api.cart.total(cus_parmas)
+        orderRes = pruneFreightPreviewResponse(await api.cart.total(cus_parmas))
       } catch (e) {
         console.log('e:', e)
       }

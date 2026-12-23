@@ -36,6 +36,11 @@ import CompCoupon from './comps/comp-coupon'
 import CompDianwuSelectMember, {
   CompDianwuSelectMemberCheckoutTrigger
 } from './comps/comp-dianwu-select-member'
+import {
+  buildShopadminPaymentQuery,
+  getDianwuCheckoutSession,
+  stashDianwuCheckoutSession
+} from '@/utils/checkoutPayThenCreate'
 import './checkout.scss'
 
 const initialState = {
@@ -85,11 +90,16 @@ const initialState = {
  * @param {string} [voucherUrl]
  */
 function buildPosCashPaymentPayload(order_id, voucherUrl) {
-  return {
+  return withDianwuCheckoutPayload(order_id, {
     order_id,
     pay_type: 'pos',
     ...(voucherUrl ? { pos_payment_voucher_url: voucherUrl } : {})
-  }
+  })
+}
+
+function withDianwuCheckoutPayload(order_id, payload) {
+  const session = getDianwuCheckoutSession(order_id)
+  return buildShopadminPaymentQuery(payload, session)
 }
 
 /** 微信小程序 chooseMedia → uploadImageFn 入参格式 */
@@ -451,7 +461,9 @@ function DianwuCheckout(props) {
         receiver_address: deliveryAddress.receiver_address
       }
     }
-    const { order_id } = await dianwuApi.createOrder(params)
+    const createRes = await dianwuApi.createOrder(params)
+    const { order_id, checkout_params, checkout_order_data } = createRes || {}
+    stashDianwuCheckoutSession(order_id, { checkout_params, checkout_order_data })
 
     //存在处方药要把order_id存起来
     if (!prescriptionStatus == 0) {
@@ -469,10 +481,12 @@ function DianwuCheckout(props) {
       console.log(`handleClickScanCode:`, result)
       const order_id = await createOrder()
       if (!order_id) return
-      const { trade_info } = await dianwuApi.orderPayment({
-        order_id,
-        auth_code: result
-      })
+      const { trade_info } = await dianwuApi.orderPayment(
+        withDianwuCheckoutPayload(order_id, {
+          order_id,
+          auth_code: result
+        })
+      )
       dispatch(selectMember(null))
       onEventCreateOrder()
       Taro.redirectTo({
@@ -561,11 +575,13 @@ function DianwuCheckout(props) {
   const handleClickOfflinePay = async () => {
     Taro.showLoading({ title: $t('2b4b2b4f.30ade0'), mask: true })
     const order_id = await createOrder()
-    await dianwuApi.orderPayment({
-      order_id,
-      pay_type: 'offline_pay',
-      pay_channel: 'offline_pay'
-    })
+    await dianwuApi.orderPayment(
+      withDianwuCheckoutPayload(order_id, {
+        order_id,
+        pay_type: 'offline_pay',
+        pay_channel: 'offline_pay'
+      })
+    )
     Taro.hideLoading()
     Taro.showToast({
       icon: 'none',

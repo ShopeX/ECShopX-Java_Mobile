@@ -39,6 +39,11 @@ import doc from '@/doc'
 import qs from 'qs'
 import S from '@/spx'
 import { useTranslation, $t, ti } from '@/i18n'
+import { pruneFreightPreviewResponse } from '@/utils/checkoutPayThenCreate'
+import {
+  normalizeH5CreateOrderInfo,
+  startCheckoutPaymentFlow
+} from '@/utils/checkoutPayThenCreate'
 import { initialState } from './const'
 import CompDeliver from './comps/comp-deliver'
 import './espier-checkout.scss'
@@ -272,8 +277,8 @@ function PointShopEspierCheckout() {
         pay_type: 'point',
         pay_channel: 'point'
       })
-      orderInfo = resOrderInfo
-      orderId = resOrderInfo.order_id
+      orderInfo = normalizeH5CreateOrderInfo(resOrderInfo, params)
+      orderId = orderInfo.order_id
     } catch (e) {
       setState((draft) => {
         draft.submitLoading = false
@@ -291,28 +296,19 @@ function PointShopEspierCheckout() {
     })
 
     if (
-      params.pay_type == 'wxpayjs' ||
-      (params.pay_type == 'adapay' && params.pay_channel == 'wx_pub' && isWxWeb)
+      !orderInfo?.payThenCreate &&
+      orderInfo?.order_type == 'normal_pointsmall' &&
+      orderInfo?.total_fee == 0
     ) {
-      // 微信客户端code授权
-      const loc = window.location
-      const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?order_id=${orderId}`
-      let { redirect_url } = await api.wx.getredirecturl({ url })
-      window.location.href = redirect_url
-    } else {
-      if (orderInfo?.order_type == 'normal_pointsmall' && orderInfo?.total_fee == 0) {
-        payError(orderInfo)
-        return
-      }
-      cashierPayment(
-        {
-          ...params,
-          // 活动类型：拼团
-          activityType: type
-        },
-        orderInfo
-      )
+      payError(orderInfo)
+      return
     }
+    await startCheckoutPaymentFlow({
+      orderInfo,
+      submitParams: params,
+      activityType: type,
+      cashierPayment
+    })
   }
 
   const handleSwitchExpress = ({ receipt_type, distributor_info, address_info }) => {
