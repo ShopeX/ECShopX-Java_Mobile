@@ -95,14 +95,22 @@ async function payOrder(args) {
     payParams = await resolveCheckoutPaymentResponseChain(invokePayment, orderInfo)
   } catch (e) {
     if (e instanceof checkoutPtC.CheckoutPaymentRedirectError) {
+      var redirectReason = e.message || 'checkout_payment_redirect'
+      var redirectText =
+        '当前结算未完成支付。'
+      if (redirectReason === 'checkout_continue_blocked') {
+        redirectText =
+          '因上一笔订单状态或库存限制，当前结算无法继续支付，本次未完成付款。如需购买请重新发起下单。'
+      } else if (redirectReason === 'view_old_order') {
+        redirectText =
+          '已按选择查看上一笔订单，当前这笔结算未完成支付。如需继续购买请重新发起下单。'
+      } else if (redirectReason === 'popup_dismissed') {
+        redirectText =
+          '未在弹窗中确认继续支付，当前结算未完成支付。可在订单确认卡片上重新点击「确认支付」，或重新发起下单。'
+      }
       return {
-        isError: false,
-        content: [
-          {
-            type: 'text',
-            text: '已按用户选择处理上一笔订单，当前支付流程已结束。如需继续购买请重新发起下单。'
-          }
-        ]
+        isError: true,
+        content: [{ type: 'text', text: redirectText }]
       }
     }
     return {
