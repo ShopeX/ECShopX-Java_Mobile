@@ -43,6 +43,7 @@ import {
 } from '@/utils/memberTaskShare'
 import {
   normalizeH5CreateOrderInfo,
+  normalizeTradeCreateOrderInfo,
   pruneFreightPreviewResponse,
   startCheckoutPaymentFlow
 } from '@/utils/checkoutPayThenCreate'
@@ -345,9 +346,9 @@ function PurchaseCheckout(props) {
 
     if (isPrepaidPointMode) {
       try {
-        const { trade_info } = await api.trade.create(prepaidParams)
-        orderInfo = trade_info
-        orderId = trade_info.order_id
+        const createRes = await api.trade.create(prepaidParams)
+        orderInfo = normalizeTradeCreateOrderInfo(createRes, prepaidParams)
+        orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
         Taro.hideLoading()
@@ -364,6 +365,15 @@ function PurchaseCheckout(props) {
       setState((draft) => {
         draft.submitLoading = false
       })
+      if (orderInfo?.payThenCreate) {
+        await startCheckoutPaymentFlow({
+          orderInfo,
+          submitParams: prepaidParams,
+          activityType: type,
+          cashierPayment
+        })
+        return
+      }
       Taro.redirectTo({ url: `/pages/cart/cashier-result?order_id=${orderId}` })
       return
     }
@@ -384,9 +394,9 @@ function PurchaseCheckout(props) {
       }
     } else {
       try {
-        const { trade_info } = await api.trade.create(params)
-        orderInfo = trade_info
-        orderId = trade_info.order_id
+        const createRes = await api.trade.create(params)
+        orderInfo = normalizeTradeCreateOrderInfo(createRes, params)
+        orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
         setState((draft) => {

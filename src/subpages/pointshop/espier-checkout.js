@@ -352,10 +352,12 @@ function PointShopEspierCheckout() {
     const cus_parmas = await getParamsInfo()
     let orderRes = {}
     try {
-      orderRes = await api.cart.total({
-        ...cus_parmas,
-        showError: false
-      })
+      orderRes = pruneFreightPreviewResponse(
+        await api.cart.total({
+          ...cus_parmas,
+          showError: false
+        })
+      )
     } catch (e) {
       Taro.hideLoading()
       const { confirm } = await Taro.showModal({

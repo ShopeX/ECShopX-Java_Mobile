@@ -35,6 +35,15 @@ export function normalizeH5CreateOrderInfo(res, submitParams = {}) {
   }
 }
 
+/** POST /order (trade.create): pay-then-create body is flat; legacy wraps trade_info */
+export function normalizeTradeCreateOrderInfo(res, submitParams = {}) {
+  if (isPayThenCreateCreateResponse(res)) {
+    return normalizeH5CreateOrderInfo(res, submitParams)
+  }
+  const tradeInfo = res?.trade_info ?? res
+  return normalizeH5CreateOrderInfo(tradeInfo, submitParams)
+}
+
 export function isCheckoutPendingOrder(orderInfo) {
   return !!(orderInfo?.payThenCreate && !orderInfo?.order_id)
 }

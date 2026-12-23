@@ -9,9 +9,14 @@ test('doumen_intl payment dispatches to the external cashier branch', () => {
 })
 
 test('doumen_intl redirects through cashier result page when pay_url exists', () => {
-  expect(source).toMatch(/const res = await api\.cashier\.getPayment\(\{[\s\S]*return_url:/)
+  expect(source).toMatch(/res = await fetchCashierPayment\(\s*\{[\s\S]*return_url:/)
   expect(source).toMatch(/if \(!res \|\| !res\.pay_url\) return payError\(orderInfo\)/)
-  expect(source).toMatch(/Taro\.redirectTo\(\{ url: `\$\{cashierResultUrl\}\?order_id=\$\{order_id\}` \}\)/)
+  expect(source).toMatch(
+    /mergePaymentOrderId\(orderInfo, res\)\.order_id \|\| order_id/
+  )
+  expect(source).toMatch(
+    /Taro\.redirectTo\(\{ url: `\$\{cashierResultUrl\}\?order_id=\$\{paidOrderId\}` \}\)/
+  )
   expect(source).toMatch(/window\.location\.href = res\.pay_url/)
 })
 

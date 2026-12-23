@@ -358,7 +358,7 @@ export default (props = {}) => {
       }
       throw e
     }
-    const paidOrderId = mergePaymentOrderId(orderInfo, { order_id }).order_id || order_id
+    const paidOrderId = mergePaymentOrderId(orderInfo, payRes).order_id || order_id
     try {
       await Taro.SAPPPay.payment({
         id: TRANSFORM_PAYTYPE()[pay_type],
@@ -384,7 +384,7 @@ export default (props = {}) => {
       order_id,
       pay_type,
       order_type: order_type,
-      return_url: `${protocol}//${host}${cashierResultUrl}?order_id=${order_id}`
+      return_url: `${protocol}//${host}${cashierResultUrl}?order_id=${order_id || ''}`
     }
     if (pay_type == 'adapay' && pay_channel == 'alipay_wap') {
       query['pay_channel'] = pay_channel
@@ -564,7 +564,11 @@ export default (props = {}) => {
       }
     }
     if (pay_type == 'point' || pay_type == 'prepaid_point') {
-      isTradeDetaiPage() ? orderPoints(params, orderInfo) : paySuccess(params, orderInfo)
+      if (isTradeDetaiPage() || isCheckoutPendingOrder(orderInfo)) {
+        orderPoints(params, orderInfo)
+      } else {
+        paySuccess(params, orderInfo)
+      }
     }
   }
 

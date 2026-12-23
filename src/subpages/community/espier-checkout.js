@@ -9,6 +9,10 @@ import { View, Text } from '@tarojs/components'
 import { SpPage, SpImage, SpPrice, AddressChoose, SpCell, SpInput as AtInput } from '@/components'
 import { AtButton } from 'taro-ui'
 import { usePayment } from '@/hooks'
+import {
+  normalizeTradeCreateOrderInfo,
+  startCheckoutPaymentFlow
+} from '@/utils/checkoutPayThenCreate'
 import qs from 'qs'
 import { log, pickBy, showToast } from '@/utils'
 import { useTranslation, $t, ti } from '@/i18n'
@@ -119,16 +123,21 @@ const EspierCheckout = () => {
       items: goodsItems,
       community_extra_data: JSON.stringify(communityExtraData)
     }
-    await api.trade
-      .create(params)
-      .then((orderInfo) => {
-        cashierPayment(params, orderInfo.trade_info)
+    try {
+      const createRes = await api.trade.create(params)
+      const orderInfo = normalizeTradeCreateOrderInfo(createRes, params)
+      await startCheckoutPaymentFlow({
+        orderInfo,
+        submitParams: params,
+        cashierPayment
       })
-      .catch(() => {
-        setState((draft) => {
-          draft.submitLoading = false
-        })
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setState((draft) => {
+        draft.submitLoading = false
       })
+    }
   }
 
   const renderFooter = () => {
