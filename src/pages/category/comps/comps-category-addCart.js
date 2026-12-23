@@ -324,8 +324,8 @@ function CompsCategoryAddCart(props) {
       num: 1,
       shop_type: 'distributor'
     }
-    if (item.cart_num >= Number(item.activity_store)) {
-      return showToast(ti('16ae64c4.21dd98', [item.activity_store]))
+    if (item.cart_num >= Number(item.store)) {
+      return showToast(ti('16ae64c4.21dd98', [item.store]))
     }
     await api.purchase.addPurchaseCart(params)
     showToast($t('16ae64c4.54fd8e'))

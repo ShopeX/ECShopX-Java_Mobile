@@ -205,8 +205,8 @@ function StoreItemList(props) {
       shop_type: 'distributor'
     }
     console.log('item44444ttttttt', item)
-    if (item.cart_num >= Number(item.activity_store)) {
-      return showToast(ti('a70522dc.21dd98', [item.activity_store]))
+    if (item.cart_num >= Number(item.store)) {
+      return showToast(ti('a70522dc.21dd98', [item.store]))
     }
     await api.purchase.addPurchaseCart(params)
     showToast($t('a70522dc.54fd8e'))
@@ -293,7 +293,7 @@ function StoreItemList(props) {
               {allList.map((item, index) => (
                 <View
                   className={classNames('store-category__goods-item', {
-                    'store-category__goods-item--has-add': item.activity_store > 0
+                    'store-category__goods-item--has-add': item.store > 0
                   })}
                   key={`goods-item-l__${index}`}
                 >
@@ -303,7 +303,7 @@ function StoreItemList(props) {
                     hideStore
                     info={item}
                   />
-                  {item.activity_store > 0 && (
+                  {item.store > 0 && (
                     <View
                       className='store-category__add'
                       onClick={(e) => shoppingCart(item, e)}

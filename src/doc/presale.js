@@ -3,6 +3,7 @@
  * See LICENSE file for license details.
  */
 import { pickBy } from '@/utils'
+import { availableStock } from '@/utils/availableStore'
 import { ti } from '@/i18n'
 import {
   extractItemPresale,
@@ -575,27 +576,39 @@ function pickPresaleStock(stock, presaleStock) {
   return presaleStock != null && presaleStock !== '' ? Number(presaleStock) : stock
 }
 
-/** 列表/挂件：有 presale_stock_total 用 total；否则 presale_stock（商详/浏览记录），再回退 store */
-export function pickListStore(raw) {
-  if (!presaleFlag(raw)) return raw.store
-  const presale = extractItemPresale(raw)
-  const total = presale?.presale_stock_total
-  if (total != null && total !== '') return Number(total)
-  const ps = presale?.presale_stock ?? raw.presale_stock
-  return pickPresaleStock(raw.store, ps)
+function pickFrozen(primary, fallback) {
+  if (primary != null && primary !== '') return primary
+  return fallback
 }
 
-/** 商详根级 store：预售用 presale_stock，普通商品仍用 store */
+/** 列表/挂件：预售用预售账面减冻结；普通/活动商品用 store - store_frozen */
+export function pickListStore(raw) {
+  if (!presaleFlag(raw)) return availableStock(raw.store, raw.store_frozen)
+  const presale = extractItemPresale(raw)
+  const total = presale?.presale_stock_total
+  const frozenTotal = pickFrozen(presale?.presale_stock_frozen_total, raw?.presale_stock_frozen_total)
+  if (total != null && total !== '') return availableStock(total, frozenTotal)
+  const ps = presale?.presale_stock ?? raw.presale_stock
+  const frozen = pickFrozen(presale?.presale_stock_frozen, raw?.presale_stock_frozen)
+  return availableStock(pickPresaleStock(raw.store, ps), frozen ?? raw.store_frozen)
+}
+
+/** 商详根级 store：预售用预售可用库存，普通商品用可用库存 */
 export function pickDetailStore(raw) {
-  if (!presaleFlag(raw)) return raw.store
-  const ps = extractItemPresale(raw)?.presale_stock ?? raw.presale_stock
-  return pickPresaleStock(raw.store, ps)
+  if (!presaleFlag(raw)) return availableStock(raw.store, raw.store_frozen)
+  const presale = extractItemPresale(raw)
+  const ps = presale?.presale_stock ?? raw.presale_stock
+  const frozen = pickFrozen(presale?.presale_stock_frozen, raw?.presale_stock_frozen)
+  return availableStock(pickPresaleStock(raw.store, ps), frozen ?? raw.store_frozen)
 }
 
 /** 商详 SKU 行 store */
 export function pickSpecStore(raw, row) {
-  if (!presaleFlag(raw)) return row.store
-  return pickPresaleStock(row.store, row.presale_stock)
+  if (!presaleFlag(raw)) return availableStock(row.store, row.store_frozen)
+  return availableStock(
+    pickPresaleStock(row.store, row.presale_stock),
+    row.presale_stock_frozen ?? row.store_frozen
+  )
 }
 
 export function parseCheckoutPresale(orderRes) {

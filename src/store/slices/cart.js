@@ -4,6 +4,7 @@
  */
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit'
 import { showToast } from '@/utils'
+import { applyCartListAvailable } from '@/utils/availableStore'
 import { $t } from '@/i18n'
 import api from '@/api'
 
@@ -24,8 +25,8 @@ const initialState = {
 export const fetchCartList = createAsyncThunk('cart/fetchCartList', async (params) => {
   const { valid_cart, invalid_cart } = await api.cart.get(params)
   return {
-    valid_cart,
-    invalid_cart
+    valid_cart: applyCartListAvailable(valid_cart),
+    invalid_cart: applyCartListAvailable(invalid_cart)
   }
 })
 

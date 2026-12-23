@@ -5,6 +5,7 @@
 import Big from 'big.js'
 import { pickBy, calcTimer } from '@/utils'
 import { AFTER_SALE_STATUS } from '@/consts'
+import { availableStock } from '@/utils/availableStore'
 
 export const COMMUNITY_ORDER_LIST = {
   orderId: 'order_id',
@@ -92,7 +93,7 @@ export const COMMUNITY_ACTIVITY_ITEM = {
       itemId: 'itemId',
       pic: 'pics[0]',
       itemName: 'item_name',
-      store: 'store',
+      store: (raw) => availableStock(raw.store, raw.store_frozen),
       distributorId: 'distributor_id',
       price: ({ price }) => (price / 100).toFixed(2),
       num: 0,
@@ -152,7 +153,7 @@ export const COMMUNITY_ACTIVITY_DETAIL_ITEM = {
       itemId: 'itemId',
       pic: 'pics[0]',
       itemName: 'item_name',
-      store: 'store',
+      store: (raw) => availableStock(raw.store, raw.store_frozen),
       price: ({ price }) => (price / 100).toFixed(2)
     })
   },
@@ -215,7 +216,7 @@ export const COMMUNITY_GOODS_ITEM = {
   itemId: 'item_id',
   pic: 'pics[0]',
   itemName: 'item_name',
-  store: 'store',
+  store: ({ store, store_frozen }) => Math.max(0, (Number(store) || 0) - (Number(store_frozen) || 0)),
   price: ({ price }) => (price / 100).toFixed(2),
   distributorId: 'distributor_id',
   itemSpecDesc: 'item_spec_desc',
@@ -261,7 +262,7 @@ export const GOOD_LIST = {
   pic: ({ pics }) => pics[0],
   name: 'itemName',
   no: 'itemBn',
-  store: 'store',
+  store: ({ store, store_frozen }) => Math.max(0, (Number(store) || 0) - (Number(store_frozen) || 0)),
   price: 'price',
   approve_status: 'approve_status',
   goods_id: 'goods_id',

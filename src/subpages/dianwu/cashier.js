@@ -34,6 +34,7 @@ import CompTabbar from './comps/comp-tabbar'
 import CompDianwuSelectMember from './comps/comp-dianwu-select-member'
 import CompDianwuPlatformOrder from './comps/comp-dianwu-platform-order'
 import { isDianwuGoodsDisabled, resolveDianwuGoodsActions } from './utils/dianwu-goods-action'
+import { applyCartListAvailable } from '@/utils/availableStore'
 import './cashier.scss'
 
 const initialState = {
@@ -153,7 +154,7 @@ function DianWuCashier() {
       distributor_id: dtid || distributor_id
     })
     setState((draft) => {
-      draft.cartList = pickBy(valid_cart, doc.dianwu.CART_GOODS_ITEM)
+      draft.cartList = pickBy(applyCartListAvailable(valid_cart), doc.dianwu.CART_GOODS_ITEM)
     })
   }
   getCashierListRef.current = getCashierList

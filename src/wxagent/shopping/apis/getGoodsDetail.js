@@ -13,6 +13,14 @@ function fen2yuan(v) {
   return Math.round(n) / 100
 }
 
+function availableStore(book, frozen) {
+  var b = Number(book)
+  var f = Number(frozen)
+  if (!isFinite(b)) b = 0
+  if (!isFinite(f)) f = 0
+  return Math.max(0, b - f)
+}
+
 async function getGoodsDetail(args) {
   args = args || {}
   var itemId = args.itemId
@@ -38,7 +46,7 @@ async function getGoodsDetail(args) {
     title: detail.item_name || detail.title || '',
     price: fen2yuan(detail.price),
     marketPrice: fen2yuan(detail.market_price),
-    store: detail.store,
+    store: availableStore(detail.store, detail.store_frozen),
     unit: detail.item_unit || detail.unit || '',
     image: images[0] || '',
     distributorId: detail.distributor_id,
