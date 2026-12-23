@@ -117,7 +117,7 @@ function GoodsItem(props) {
       <View className='goods-item__hd' onClick={handleClick.bind(this)}>
         <View className='image-wrap'>
           <SpImage className='main-image' src={info.pic} mode='aspectFill' circle={16} />
-          {info.activity_store <= 0 && (
+          {info.store <= 0 && (
             <Image
               src='https://shangpai-pic.fn-mart.com/miniprograme/replenishment.png'
               mode='widthFix'

@@ -58,9 +58,11 @@ async function createOrder(args) {
   var distributorId = args.distributorId != null ? args.distributorId : detail.distributor_id
   var title = detail.item_name || detail.title || ''
   var price = fen2yuan(detail.price)
-  var store = detail.store
+  var book = Number(detail.store)
+  var frozen = Number(detail.store_frozen)
+  var store = Math.max(0, (isFinite(book) ? book : 0) - (isFinite(frozen) ? frozen : 0))
   var image = (detail.pics && detail.pics[0]) || detail.item_main_image || ''
-  if (store != null && Number(store) < num) {
+  if (detail.store != null && store < num) {
     return {
       isError: true,
       content: [{ type: 'text', text: '商品「' + title + '」库存不足（剩余 ' + store + '），请让用户减少数量。' }]

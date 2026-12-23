@@ -8,6 +8,7 @@ import { AtAccordion, AtButton } from 'taro-ui'
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import { GoodsItem, SpCheckbox, GoodsBuyPanel } from '@/components'
 import { pickBy } from '@/utils'
+import { availableStock } from '@/utils/availableStore'
 import S from '@/spx'
 import api from '@/api'
 import { connect } from 'react-redux'
@@ -65,9 +66,13 @@ export default class PackageItem extends Component {
       title: 'itemName',
       desc: 'brief',
       pics: 'pics',
-      store: 'store',
+      store: (raw) => availableStock(raw.store, raw.store_frozen),
       distributor_id: 'distributor_id',
-      spec_items: 'spec_items',
+      spec_items: ({ spec_items }) =>
+        (spec_items || []).map((row) => ({
+          ...row,
+          store: availableStock(row.store, row.store_frozen)
+        })),
       item_spec_desc: 'item_spec_desc',
       checked_spec: null,
       price: ({ package_price }) => (package_price / 100).toFixed(2),
@@ -82,8 +87,12 @@ export default class PackageItem extends Component {
       title: 'itemName',
       desc: 'brief',
       pics: 'pics',
-      store: 'store',
-      spec_items: 'spec_items',
+      store: (raw) => availableStock(raw.store, raw.store_frozen),
+      spec_items: ({ spec_items }) =>
+        (spec_items || []).map((row) => ({
+          ...row,
+          store: availableStock(row.store, row.store_frozen)
+        })),
       item_spec_desc: 'item_spec_desc',
       distributor_id: 'distributor_id',
       checked_spec: null,

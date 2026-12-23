@@ -3,6 +3,7 @@
  * See LICENSE file for license details.
  */
 import { pickBy } from '@/utils'
+import { availableStock } from '@/utils/availableStore'
 import dayjs from 'dayjs'
 import Big from 'big.js'
 
@@ -17,11 +18,14 @@ export const GOODS_ITEM = {
   memberPrice: ({ member_price }) => member_price / 100, // 当前会员等级价
   vipPrice: ({ vip_price }) => vip_price / 100, // vip价格
   svipPrice: ({ svip_price }) => svip_price / 100, // svip价格
-  store: 'store',
+  store: (raw) => availableStock(raw.store, raw.store_frozen),
   barcode: 'barcode',
   isPrescription: 'is_prescription',
   isMedicine: 'is_medicine',
-  platformStore: 'platform_store',
+  platformStore: (raw) =>
+    raw.platform_store == null || raw.platform_store === ''
+      ? raw.platform_store
+      : availableStock(raw.platform_store, raw.platform_store_frozen),
   isTotalStore: 'is_total_store',
   /** 库存规则是否勾选仓库库存（原列表级 is_platform_store_buy） */
   offlineWarehouseEnabled: ({ offline_warehouse_enabled: value }) =>
@@ -59,7 +63,8 @@ export const CART_GOODS_ITEM = {
       vipPrice: ({ vip_price }) => vip_price / 100, // vip价格
       svipPrice: ({ svip_price }) => svip_price / 100, // svip价格
       isPrescription: 'is_prescription',
-      isMedicine: 'is_medicine'
+      isMedicine: 'is_medicine',
+      store: (raw) => availableStock(raw.store, raw.store_frozen)
     })
   }
 }

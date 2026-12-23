@@ -13,6 +13,14 @@ function fen2yuan(v) {
   return Math.round(n) / 100
 }
 
+function availableStore(book, frozen) {
+  var b = Number(book)
+  var f = Number(frozen)
+  if (!isFinite(b)) b = 0
+  if (!isFinite(f)) f = 0
+  return Math.max(0, b - f)
+}
+
 function normalizeItem(raw) {
   // 原始字段见 src/doc/goods.js（goodsId/title/imgUrl/price(分)/store）
   return {
@@ -20,7 +28,7 @@ function normalizeItem(raw) {
     title: raw.title || raw.item_name || '',
     image: raw.imgUrl || raw.item_main_image || (raw.pics && raw.pics[0]) || '',
     price: fen2yuan(raw.price),
-    store: raw.store,
+    store: availableStore(raw.store, raw.store_frozen),
     distributorId: raw.distributor_id || raw.distributorId
   }
 }

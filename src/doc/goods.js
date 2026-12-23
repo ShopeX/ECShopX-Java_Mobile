@@ -6,6 +6,7 @@ import { pickBy } from '@/utils'
 import { PROMOTION_TAG } from '@/consts'
 import { $t } from '@/i18n'
 import * as presale from './presale'
+import { availableStock } from '@/utils/availableStore'
 
 export const GOODS_DETAIL_PROMOTION_TAG = (
   { promotion_activity = [], discount_rate, specific_crowd = {}, activity_info = {} },
@@ -246,7 +247,7 @@ export const ITEM_LIST_POINT_GOODS = {
   svipPrice: ({ svip_price }) => svip_price / 100, // svip价格
 
   // is_fav: ({ item_id }) => Boolean(favs[item_id]),
-  store: 'store'
+  store: (raw) => availableStock(raw.store, raw.store_frozen)
 }
 
 // 列表接口把活动价放在 activity_price，商品详情接口放在 act_price（见详情接口活动分支合并逻辑），
@@ -285,7 +286,7 @@ export const GOODS_INFO = {
   specText: '',
   vipgradeGuideTitle: 'vipgrade_guide_title',
   couponList: 'kaquan_list',
-  store: 'store',
+  store: presale.pickDetailStore,
   store_setting: 'store_setting',
   limitNum: 'limit_num',
   // 内购限购
@@ -350,7 +351,8 @@ export const GOODS_INFO = {
       }
     })
   },
-  specItems: ({ spec_items, is_point }) => {
+  specItems: (raw) => {
+    const { spec_items, is_point } = raw
     return pickBy(spec_items, {
       approveStatus: 'approve_status',
       customSpecId: 'custom_spec_id',
@@ -366,7 +368,7 @@ export const GOODS_INFO = {
       },
       itemId: 'item_id',
       startNum: 'start_num', // 起订量
-      store: 'store',
+      store: (row) => presale.pickSpecStore(raw, row),
       limitNum: 'limit_num',
       /** 内购等：单 SKU 限购金额（分） */
       limitFee: 'limit_fee',
