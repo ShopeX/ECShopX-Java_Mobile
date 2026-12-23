@@ -185,6 +185,21 @@ describe('checkoutPayThenCreate', () => {
     expect(q.checkout_params).toEqual({ p: 1 })
   })
 
+  test('AppPay hoists payRes for mergePaymentOrderId after payment fetch', () => {
+    const paymentSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/hooks/usePayment.js'),
+      'utf8'
+    )
+    const appPayBlock = paymentSource.match(
+      /const AppPay = async[\s\S]*?(?=\n  \/\/ 支付宝H5)/
+    )?.[0]
+    expect(appPayBlock).toBeTruthy()
+    expect(appPayBlock).toMatch(/let payRes/)
+    expect(appPayBlock).toMatch(/payRes = await fetchCashierPayment/)
+    expect(appPayBlock).toMatch(/mergePaymentOrderId\(orderInfo, payRes\)/)
+    expect(appPayBlock).not.toMatch(/const payRes = await fetchCashierPayment/)
+  })
+
   test('pruneFreightPreviewResponse strips checkout blob when keeping cart', () => {
     const res = pruneFreightPreviewResponse({
       keep_old_snapshot: true,

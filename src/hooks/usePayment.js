@@ -348,9 +348,10 @@ export default (props = {}) => {
       pay_type,
       order_type: order_type
     }
+    let payRes
     let appPayConfig
     try {
-      const payRes = await fetchCashierPayment(query, params, orderInfo)
+      payRes = await fetchCashierPayment(query, params, orderInfo)
       appPayConfig = payRes?.config
     } catch (e) {
       if (e instanceof CheckoutPaymentRedirectError) {
