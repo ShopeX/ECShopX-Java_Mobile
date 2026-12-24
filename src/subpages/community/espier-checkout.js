@@ -3,21 +3,29 @@
  * See LICENSE file for license details.
  */
 import React, { useEffect, useCallback } from 'react'
-import { useSelector } from 'react-redux'
+import { useSelector, useDispatch } from 'react-redux'
 import Taro, { getCurrentInstance } from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { SpPage, SpImage, SpPrice, AddressChoose, SpCell, SpInput as AtInput } from '@/components'
 import { AtButton } from 'taro-ui'
 import { usePayment } from '@/hooks'
+import {
+  createOrderAfterSubmitPopup,
+  normalizeTradeCreateOrderInfo,
+  startCheckoutPaymentFlow
+} from '@/utils/checkoutPayThenCreate'
+import checkoutSnapshotRestore from '@/utils/checkoutSnapshotRestore'
+import { updateChooseAddress } from '@/store/slices/user'
 import qs from 'qs'
 import { log, pickBy, showToast } from '@/utils'
 import { useTranslation, $t, ti } from '@/i18n'
 import api from '@/api'
 import * as communityApi from '@/api/community'
 import doc from '@/subpages/doc'
-
 import { useImmer } from 'use-immer'
 import './espier-checkout.scss'
+
+const { buildCheckoutSnapshotRestore } = checkoutSnapshotRestore
 
 const initialState = {
   info: null,
@@ -32,6 +40,7 @@ const EspierCheckout = () => {
   const { activity_id, items } = $instance?.router?.params
   const { address, chiefInfo, checkIsChief } = useSelector((state) => state.user)
   const { cashierPayment } = usePayment()
+  const dispatch = useDispatch()
   const [state, setState] = useImmer(initialState)
   const { info, activityInfo, extraFields, submitLoading } = state
   console.log('chiefInfo:', chiefInfo)
@@ -57,14 +66,19 @@ const EspierCheckout = () => {
       receipt_type: 'ziti'
     }
     const res = await api.cart.total(params)
+    const restored = buildCheckoutSnapshotRestore(res)
+    if (restored?.address) {
+      dispatch(updateChooseAddress({ ...(address || {}), ...restored.address }))
+    }
 
     setState((draft) => {
       draft.info = pickBy(res, doc.community.COMMUNITY_CHECKOUT_RES)
       draft.activityInfo = activityInfo
       draft.extraFields = extra_data.map((item) => {
+        const restoredValue = restored?.communityExtraData?.[item.field_name]
         return {
           ...item,
-          field_value: ''
+          field_value: restoredValue || ''
         }
       })
     })
@@ -119,16 +133,27 @@ const EspierCheckout = () => {
       items: goodsItems,
       community_extra_data: JSON.stringify(communityExtraData)
     }
-    await api.trade
-      .create(params)
-      .then((orderInfo) => {
-        cashierPayment(params, orderInfo.trade_info)
+    try {
+      const orderInfo = await createOrderAfterSubmitPopup(
+        params,
+        (p) => api.trade.create(p),
+        normalizeTradeCreateOrderInfo
+      )
+      if (!orderInfo) {
+        return
+      }
+      await startCheckoutPaymentFlow({
+        orderInfo,
+        submitParams: params,
+        cashierPayment
       })
-      .catch(() => {
-        setState((draft) => {
-          draft.submitLoading = false
-        })
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setState((draft) => {
+        draft.submitLoading = false
       })
+    }
   }
 
   const renderFooter = () => {

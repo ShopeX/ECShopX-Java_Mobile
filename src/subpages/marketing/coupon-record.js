@@ -46,7 +46,8 @@ function CouponRecord() {
     const params = {
       status: couponType,
       page: pageIndex,
-      pageSize
+      pageSize,
+      scope_type: 'all'
     }
     const { list, total_count: total } = await api.member.getUserCardList(params)
     console.log(pickBy(list, doc.coupon.COUPON_ITEM))

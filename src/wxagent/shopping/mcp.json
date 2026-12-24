@@ -125,7 +125,7 @@
     },
     {
       "name": "createOrder",
-      "description": "直接生成一笔真实订单并产出订单确认卡片（业务对象：订单确认卡片）。这是动作类接口：在服务端建立 fastbuy 购物车并创建订单，返回真实 orderId 与应付金额供卡片展示。\n调用前置条件：① 已确认用户要买的具体 itemId（有规格商品须为所选规格的 itemId）与数量；② 用户已有收货地址（否则本接口会报错并要求先 chooseAddress）。\n【后续动作】订单创建成功后展示订单确认卡片，引导用户点「确认支付」（自动触发 payOrder）。\n【严禁场景】订单此时仅『已创建未支付』，在 payOrder 成功前，禁止向用户宣称『已支付/购买成功』。itemId 必须来自上游接口真实返回，禁止编造；不要在无地址时反复重试，应先 chooseAddress。",
+      "description": "准备结算并产出订单确认卡片（业务对象：订单确认卡片）。在服务端建立 fastbuy 购物车并调用 /order_new：店铺关闭「先付后建」时返回真实 orderId（已创建未支付）；开启时 order_created=false，返回预留 orderId 供 payOrder（仍无正式订单号，支付成功后才落单）。need_popup 时在客户端弹窗处理，继续支付将带 checkout_action=continue_pay 与 old_order_id 重新提交 /order_new。\n调用前置条件：① 已确认用户要买的具体 itemId（有规格商品须为所选规格的 itemId）与数量；② 用户已有收货地址（否则本接口会报错并要求先 chooseAddress）。\n【后续动作】展示订单确认卡片，引导用户点「确认支付」（自动触发 payOrder，卡片透传 orderId 与 payThenCreate）。\n【严禁场景】payOrder 成功前禁止宣称『已支付/购买成功』；先付后建模式下禁止宣称已有正式未支付订单。itemId 必须来自上游接口真实返回，禁止编造；不要在无地址时反复重试，应先 chooseAddress。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -148,30 +148,38 @@
       "outputSchema": {
         "type": "object",
         "properties": {
-          "orderId": { "type": "string", "description": "真实订单号，供 payOrder 使用" },
+          "orderId": { "type": "string", "description": "订单号：先建后付为正式号；先付后建为预留号（order_created=false）" },
+          "payThenCreate": { "type": "boolean", "description": "true 表示先付后建，支付时须传 order_created=false" },
+          "order_created": { "type": "boolean", "description": "先付后建时为 false" },
+          "need_popup": { "type": "boolean", "description": "order_new 需弹窗时的标记（已处理或需 Agent 感知）" },
+          "old_order_id": { "type": "string", "description": "need_popup 时上一笔正式订单号" },
+          "totalFee": { "type": "number", "description": "应付金额（分），先付后建支付用" },
           "title": { "type": "string" },
           "num": { "type": "number" },
           "amount": { "type": "number", "description": "应付金额（元）" },
           "addressText": { "type": "string", "description": "收货地址摘要" },
-          "status": { "type": "string", "description": "created：已创建未支付" }
+          "status": { "type": "string", "description": "created：已创建未支付；checkout_ready：结算就绪待支付" }
         }
       },
       "_meta": { "ui": { "componentPath": "components/order-confirm-card/index" } }
     },
     {
       "name": "payOrder",
-      "description": "对已创建订单发起微信支付（业务对象：支付成功卡片）。这是动作类接口：向服务端取微信支付参数后调用 wx.requestPayment 拉起收银台，支付成功后产出支付成功卡片。\n调用前置条件：已有来自 createOrder 的真实 orderId。\n【后续动作】支付成功后展示支付成功卡片，简短告知用户支付成功、商家将尽快发货。\n【严禁场景】真实交易，禁止 mock 成功；用户取消或支付失败时本接口返回错误，应引导用户重新点「确认支付」，绝不可宣称已支付成功。orderId 必须来自 createOrder，禁止编造。",
+      "description": "发起微信支付（业务对象：支付成功卡片）。向服务端 POST /payment 取微信支付参数后调用 wx.requestPayment；先付后建须携带 createOrder 返回的预留 orderId，并传 order_created=false；支付成功响应中的正式 order_id 用于查单与结果卡片。支付前勿用预留号 GET /order。\n调用前置条件：createOrder 成功返回的 orderId（含预留号）。通常由订单确认卡片「确认支付」自动调用。\n【后续动作】支付成功后展示支付成功卡片，简短告知用户支付成功、商家将尽快发货。\n【严禁场景】真实交易，禁止 mock 成功；先付后建支付失败/取消后须重新 createOrder 再支付；绝不可宣称已支付成功。参数必须来自 createOrder/卡片透传，禁止编造。",
       "inputSchema": {
         "type": "object",
         "properties": {
           "orderId": {
             "type": "string",
-            "description": "要支付的订单号，必须来自 createOrder 返回的 orderId 原值。【禁止编造】"
+            "description": "订单号（含先付后建预留号），必须来自 createOrder。【禁止编造】"
           },
+          "payThenCreate": { "type": "boolean", "description": "true 时走先付后建，POST /payment 带 order_created=false" },
+          "totalFee": { "type": "number", "description": "应付金额（分），来自 createOrder.totalFee" },
+          "payType": { "type": "string", "description": "支付方式，卡片透传" },
+          "payChannel": { "type": "string", "description": "支付渠道，卡片透传" },
           "amount": { "type": "number", "description": "应付金额（元），用于卡片展示，取自 createOrder 返回值。" },
           "title": { "type": "string", "description": "商品名，用于卡片展示，取自 createOrder 返回值。" }
-        },
-        "required": ["orderId"]
+        }
       },
       "outputSchema": {
         "type": "object",

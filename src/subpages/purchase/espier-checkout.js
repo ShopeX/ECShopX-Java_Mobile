@@ -41,9 +41,19 @@ import {
   getMemberTaskShareParams,
   clearMemberTaskShareParams
 } from '@/utils/memberTaskShare'
+import {
+  createOrderAfterSubmitPopup,
+  normalizeH5CreateOrderInfo,
+  normalizeTradeCreateOrderInfo,
+  pruneFreightPreviewResponse,
+  startCheckoutPaymentFlow
+} from '@/utils/checkoutPayThenCreate'
+import checkoutSnapshotRestore from '@/utils/checkoutSnapshotRestore'
 import { initialState } from './const'
 import SpPurchaseDeliver from './comps/sp-purchase-deliver'
 import './espier-checkout.scss'
+
+const { buildCheckoutSnapshotRestore, withCheckoutPreviewParam } = checkoutSnapshotRestore
 
 function PurchaseCheckout(props) {
   const { i18n } = useTranslation()
@@ -69,6 +79,7 @@ function PurchaseCheckout(props) {
   const pageRef = useRef()
   const deliverRef = useRef()
   const calc = useRef(false)
+  const checkoutPreviewReadyRef = useRef(false)
   const { userInfo, address } = useSelector((state) => state.user)
   const { colorPrimary, pointName, entryStoreByLBS } = useSelector((state) => state.sys)
   const { coupon, zitiAddress } = useSelector((state) => state.cart)
@@ -340,9 +351,19 @@ function PurchaseCheckout(props) {
 
     if (isPrepaidPointMode) {
       try {
-        const { trade_info } = await api.trade.create(prepaidParams)
-        orderInfo = trade_info
-        orderId = trade_info.order_id
+        orderInfo = await createOrderAfterSubmitPopup(
+          prepaidParams,
+          (p) => api.trade.create(p),
+          normalizeTradeCreateOrderInfo
+        )
+        if (!orderInfo) {
+          Taro.hideLoading()
+          setState((draft) => {
+            draft.submitLoading = false
+          })
+          return
+        }
+        orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
         Taro.hideLoading()
@@ -359,18 +380,37 @@ function PurchaseCheckout(props) {
       setState((draft) => {
         draft.submitLoading = false
       })
+      if (orderInfo?.payThenCreate) {
+        await startCheckoutPaymentFlow({
+          orderInfo,
+          submitParams: prepaidParams,
+          activityType: type,
+          cashierPayment
+        })
+        return
+      }
       Taro.redirectTo({ url: `/pages/cart/cashier-result?order_id=${orderId}` })
       return
     }
 
     if ((isWeb || isAPP()) && payType !== 'deposit' && payType !== 'prepaid_point') {
       try {
-        const h5ResInfo = await api.trade.h5create({
-          ...params,
-          pay_type: isAPP() ? payType : TRANSFORM_PAYTYPE()[payType]
-        })
-        orderInfo = h5ResInfo
-        orderId = h5ResInfo.order_id
+        orderInfo = await createOrderAfterSubmitPopup(
+          {
+            ...params,
+            pay_type: isAPP() ? payType : TRANSFORM_PAYTYPE()[payType]
+          },
+          (p) => api.trade.h5create(p),
+          normalizeH5CreateOrderInfo
+        )
+        if (!orderInfo) {
+          setState((draft) => {
+            draft.submitLoading = false
+          })
+          Taro.hideLoading()
+          return
+        }
+        orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
         setState((draft) => {
@@ -379,9 +419,19 @@ function PurchaseCheckout(props) {
       }
     } else {
       try {
-        const { trade_info } = await api.trade.create(params)
-        orderInfo = trade_info
-        orderId = trade_info.order_id
+        orderInfo = await createOrderAfterSubmitPopup(
+          params,
+          (p) => api.trade.create(p),
+          normalizeTradeCreateOrderInfo
+        )
+        if (!orderInfo) {
+          setState((draft) => {
+            draft.submitLoading = false
+          })
+          Taro.hideLoading()
+          return
+        }
+        orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
         setState((draft) => {
@@ -401,7 +451,7 @@ function PurchaseCheckout(props) {
       draft.submitLoading = false
     })
 
-    if ((totalInfo?.prescription_status ?? 0) != 0) {
+    if (!orderInfo?.payThenCreate && (totalInfo?.prescription_status ?? 0) != 0) {
       Taro.redirectTo({
         url: `/subpages/prescription/prescription-information?order_id=${orderId}`
       })
@@ -409,31 +459,20 @@ function PurchaseCheckout(props) {
       return
     }
 
-    // 储值支付、积分抵扣或预充点数
-    if (payType === 'deposit' || params.pay_type == 'point' || params.pay_type == 'prepaid_point') {
+    if (
+      !orderInfo?.payThenCreate &&
+      (payType === 'deposit' || params.pay_type == 'point' || params.pay_type == 'prepaid_point')
+    ) {
       Taro.redirectTo({ url: `/pages/cart/cashier-result?order_id=${orderId}` })
-    } else {
-      if (
-        params.pay_type == 'wxpayjs' ||
-        (params.pay_type == 'adapay' && params.pay_channel == 'wx_pub' && isWxWeb)
-      ) {
-        // 微信客户端code授权
-        const loc = window.location
-        // const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-result?order_id=${orderId}`
-        const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?order_id=${orderId}`
-        let { redirect_url } = await api.wx.getredirecturl({ url })
-        window.location.href = redirect_url
-      } else {
-        cashierPayment(
-          {
-            ...params,
-            // 活动类型：拼团
-            activityType: type
-          },
-          orderInfo
-        )
-      }
+      return
     }
+
+    await startCheckoutPaymentFlow({
+      orderInfo,
+      submitParams: params,
+      activityType: type,
+      cashierPayment
+    })
   }
 
   const handleSwitchExpress = ({ receipt_type, distributor_info, address_info }) => {
@@ -478,12 +517,87 @@ function PurchaseCheckout(props) {
     })
   }
 
+  const applyCheckoutSnapshotRestore = (orderRes) => {
+    const restored = buildCheckoutSnapshotRestore(orderRes)
+    if (!restored) {
+      return
+    }
+    if (restored.address) {
+      dispatch(updateChooseAddress({ ...(address || {}), ...restored.address }))
+    }
+    if (restored.zitiAddress) {
+      dispatch(changeZitiAddress(restored.zitiAddress))
+    }
+    if (restored.couponInfo?.coupon_code) {
+      dispatch(
+        changeCoupon({
+          type: 'coupon',
+          value: {
+            title: restored.couponInfo.title,
+            card_id: restored.couponInfo.coupon_id,
+            code: restored.couponInfo.coupon_code
+          }
+        })
+      )
+    } else {
+      dispatch(changeCoupon())
+    }
+    if (restored.receiptType) {
+      deliverRef.current?.setReceiptType?.(restored.receiptType)
+    }
+    setState((draft) => {
+      draft.point_use = restored.point_use
+      draft.remark = restored.remark
+      if (restored.payType) {
+        draft.payType = restored.payType
+      }
+      if (restored.payChannel) {
+        draft.payChannel = restored.payChannel
+      }
+      if (restored.receiptType) {
+        draft.receiptType = restored.receiptType
+      }
+      draft.couponInfo = restored.couponInfo?.coupon_code
+        ? {
+            type: 'coupon',
+            value: {
+              title: restored.couponInfo.title,
+              card_id: restored.couponInfo.coupon_id,
+              code: restored.couponInfo.coupon_code
+            }
+          }
+        : {}
+      draft.invoiceTitle = restored.invoiceTitle
+      draft.paramsInfo = {
+        ...paramsInfo,
+        invoice_type: restored.invoice_type,
+        invoice_content: restored.invoice_content || {}
+      }
+      draft.isNeedPackage = restored.isNeedPackage
+      draft.buildingNumber = restored.buildingNumber
+      draft.houseNumber = restored.houseNumber
+      if (restored.street) {
+        draft.street = restored.street
+      }
+      if (restored.community) {
+        draft.community = restored.community
+      }
+    })
+  }
+
   const calcOrder = async () => {
     Taro.showLoading({ title: '' })
     // calc.current = true
-    const cus_parmas = await getParamsInfo()
+    const cus_parmas = withCheckoutPreviewParam(
+      await getParamsInfo(),
+      checkoutPreviewReadyRef.current
+    )
 
-    const orderRes = await api.cart.total(cus_parmas)
+    const orderRes = pruneFreightPreviewResponse(await api.cart.total(cus_parmas))
+    if (orderRes) {
+      applyCheckoutSnapshotRestore(orderRes)
+      checkoutPreviewReadyRef.current = true
+    }
     Taro.hideLoading()
     const {
       items,

@@ -74,3 +74,7 @@
   background: #ff4d31;
   border-radius: 40px;
 }
+.btn-disabled {
+  color: #999999;
+  background: #e8e8e8;
+}

@@ -65,7 +65,8 @@ export default class CouponNullify extends Component {
       status,
       page,
       pageSize,
-      card_type
+      card_type,
+      scope_type: 'all'
     }
     const { list, total_count: total } = await api.member.getUserCardList(params)
     const nList = pickBy(list, {

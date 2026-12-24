@@ -61,7 +61,16 @@ import qs from 'qs'
 import S from '@/spx'
 import { useTranslation, $t, ti } from '@/i18n'
 
+import {
+  createOrderAfterSubmitPopup,
+  normalizeH5CreateOrderInfo,
+  pruneFreightPreviewResponse,
+  startCheckoutPaymentFlow
+} from '@/utils/checkoutPayThenCreate'
+import checkoutSnapshotRestore from '@/utils/checkoutSnapshotRestore'
 import { initialState } from './const'
+
+const { buildCheckoutSnapshotRestore, withCheckoutPreviewParam } = checkoutSnapshotRestore
 import CompSelectPackage from './comps/comp-selectpackage'
 import CompPointUse from './comps/comp-pointuse'
 
@@ -147,6 +156,8 @@ function CartCheckout(props) {
   const checkoutLineItemsRef = useRef([])
   /** 结算页推荐加购：getFreightFee 传 recommend_item_id:[{item_id,num}] */
   const recommendItemsRef = useRef([])
+  /** 进页恢复完成后，结算页内调整才带 preview=1 */
+  const checkoutPreviewReadyRef = useRef(false)
   const { userInfo, address } = useSelector((state) => state.user)
   const { colorPrimary, pointName } = useSelector((state) => state.sys)
   const { coupon, zitiAddress } = useSelector((state) => state.cart)
@@ -447,9 +458,19 @@ function CartCheckout(props) {
     let orderInfo
     let orderId
     try {
-      const resOrderInfo = await api.trade.h5create(params)
-      orderInfo = resOrderInfo
-      orderId = resOrderInfo.order_id
+      orderInfo = await createOrderAfterSubmitPopup(
+        params,
+        (p) => api.trade.h5create(p),
+        normalizeH5CreateOrderInfo
+      )
+      if (!orderInfo) {
+        setState((draft) => {
+          draft.submitLoading = false
+        })
+        Taro.hideLoading()
+        return
+      }
+      orderId = orderInfo.order_id
       clearMemberTaskShareParams()
     } catch (e) {
       setState((draft) => {
@@ -471,7 +492,7 @@ function CartCheckout(props) {
       draft.submitLoading = false
     })
 
-    if (!totalInfo?.prescription_status == 0) {
+    if (!orderInfo?.payThenCreate && !totalInfo?.prescription_status == 0) {
       Taro.redirectTo({
         url: `/subpages/prescription/prescription-information?order_id=${orderId}`
       })
@@ -479,37 +500,19 @@ function CartCheckout(props) {
       return
     }
 
-    if (
-      params.pay_type == 'wxpayjs' ||
-      ((params.pay_type == 'bspay' || params.pay_type == 'adapay') &&
-        params.pay_channel == 'wx_pub' &&
-        isWxWeb)
-    ) {
-      /* 调试：公众号 JSAPI(wxpayjs) — 下单成功 → 跳转 OAuth/收银台前暂停 */
-      // eslint-disable-next-line no-debugger
-      debugger
-      // 微信客户端code授权
-      const loc = window.location
-      // const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-result?order_id=${orderId}`
-      const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?order_id=${orderId}`
-      let { redirect_url } = await api.wx.getredirecturl({ url })
-      window.location.href = redirect_url
-    } else {
-      cashierPayment(
-        {
-          ...params,
-          // 活动类型：拼团
-          activityType: type,
-          pageType: 'checkout'
-        },
-        orderInfo,
-        () => {
-          entryLaunch.postGuideUV()
-          entryLaunch.postGuideUVBind()
-          entryLaunch.postGuideTask()
-        }
-      )
-    }
+    await startCheckoutPaymentFlow({
+      orderInfo,
+      submitParams: params,
+      activityType: type,
+      pageType: 'checkout',
+      cashierPayment,
+      source: source,
+      onSuccess: () => {
+        entryLaunch.postGuideUV()
+        entryLaunch.postGuideUVBind()
+        entryLaunch.postGuideTask()
+      }
+    })
   }
 
   const handleSwitchExpress = ({ receipt_type, distributor_info, address_info }) => {
@@ -827,12 +830,70 @@ function CartCheckout(props) {
     }
   }
 
+  const applyCheckoutSnapshotRestore = (orderRes) => {
+    const restored = buildCheckoutSnapshotRestore(orderRes)
+    if (!restored) {
+      return
+    }
+    if (restored.address) {
+      dispatch(updateChooseAddress({ ...(address || {}), ...restored.address }))
+    }
+    if (restored.zitiAddress) {
+      dispatch(changeZitiAddress(restored.zitiAddress))
+    }
+    if (restored.couponInfo?.coupon_code) {
+      dispatch(changeCoupon(restored.couponInfo))
+    } else {
+      dispatch(changeCoupon())
+    }
+    if (restored.recommendItems.length > 0) {
+      recommendItemsRef.current = restored.recommendItems
+    }
+    if (restored.receiptType) {
+      deliverRef.current?.setReceiptType?.(restored.receiptType)
+    }
+    setState((draft) => {
+      draft.point_use = restored.point_use
+      draft.remark = restored.remark
+      if (restored.payType) {
+        draft.payType = restored.payType
+      }
+      if (restored.payChannel) {
+        draft.payChannel = restored.payChannel
+      }
+      if (restored.receiptType) {
+        draft.receiptType = restored.receiptType
+      }
+      draft.couponInfo = restored.couponInfo || {}
+      draft.invoiceTitle = restored.invoiceTitle
+      draft.paramsInfo = {
+        ...paramsInfo,
+        invoice_type: restored.invoice_type,
+        invoice_content: restored.invoice_content || {}
+      }
+      draft.isNeedPackage = restored.isNeedPackage
+      draft.buildingNumber = restored.buildingNumber
+      draft.houseNumber = restored.houseNumber
+      if (restored.street) {
+        draft.street = restored.street
+      }
+      if (restored.community) {
+        draft.community = restored.community
+      }
+      draft.presaleAgreed = restored.presaleAgreed
+      draft.isFirstCalc = false
+    })
+  }
+
   const calcOrder = async (presetOrderRes) => {
     const seq = ++calcSeqRef.current
     const isStale = () => seq !== calcSeqRef.current
     Taro.showLoading({ title: '' })
     // calc.current = true
-    const cus_parmas = await getParamsInfo()
+    const cus_parmas = withCheckoutPreviewParam(
+      await getParamsInfo(),
+      checkoutPreviewReadyRef.current
+    )
     if (isStale()) {
       Taro.hideLoading()
       return
@@ -841,7 +902,7 @@ function CartCheckout(props) {
     let orderRes = presetOrderRes
     if (!orderRes) {
       try {
-        orderRes = await api.cart.total(cus_parmas)
+        orderRes = pruneFreightPreviewResponse(await api.cart.total(cus_parmas))
       } catch (e) {
         console.log('e:', e)
       }
@@ -858,6 +919,9 @@ function CartCheckout(props) {
       }
       return
     }
+
+    applyCheckoutSnapshotRestore(orderRes)
+    checkoutPreviewReadyRef.current = true
 
     // 当前配送方式下勾选商品全部无库存：弹窗确认后切换到建议配送方式
     if (orderRes.store_adjust_block_checkout) {
@@ -1135,7 +1199,10 @@ function CartCheckout(props) {
         /* 平台版自营店铺、云店、官方商城支持积分抵扣 */
       }
       if (VERSION_STANDARD || VERSION_B2C || (VERSION_PLATFORM && shop_id == 0)) {
-        if (isFirstCalc && Number(point_rule?.point_pay_first) > 0) {
+        if (orderRes.restore_snapshot) {
+          draft.point_use = Number(point_use || 0)
+          draft.isFirstCalc = false
+        } else if (isFirstCalc && Number(point_rule?.point_pay_first) > 0) {
           const maxpoint = getMaxPointByReceiptType(receiptType, max_point, max_point_ziti, max_point_merchant)
           let firstPoint = Math.min(maxpoint, user_point)
           draft.point_use = firstPoint

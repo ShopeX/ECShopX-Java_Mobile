@@ -30,7 +30,8 @@
 ```
 
 > **Agent 不能凭空拿 itemId 直接 createOrder，也不能凭空拿 orderId 直接 payOrder。**
-> **orderId 必须来自 createOrder 真实返回；payOrder 成功前禁止宣称「已支付/购买成功」。**
+> **orderId 必须来自 createOrder 真实返回（先付后建为预留号）；payOrder 成功前禁止宣称「已支付/购买成功」。**
+> **先付后建（order_created=false）时没有正式 orderId，禁止宣称「订单已生成」；应说结算就绪、引导点「确认支付」。**
 
 ## 原子接口依赖关系
 
@@ -40,8 +41,8 @@
 | getGoodsDetail | 查看商品详情与是否有规格 | goods-detail-card | 已有 itemId（来自 searchGoods） |
 | listAddresses | 查看已有收货地址 | address-card | 已登录（自动登录） |
 | chooseAddress | 系统选择器选/填地址并存为默认 | address-card | 已登录；用户需新增/更换地址 |
-| createOrder | 建 fastbuy 购物车并**真实创建订单** | order-confirm-card | 已确认 itemId/数量；**用户已有收货地址** |
-| payOrder | 取微信支付参数并 **wx.requestPayment 支付** | pay-success-card | 已有来自 createOrder 的真实 orderId |
+| createOrder | 建 fastbuy 购物车并调 /order_new（先建后付得正式 orderId；先付后建得预留 orderId 且 order_created=false） | order-confirm-card | 已确认 itemId/数量；**用户已有收货地址** |
+| payOrder | 取微信支付参数并 **wx.requestPayment 支付**（先付后建传 order_created=false） | pay-success-card | createOrder 的 orderId + payThenCreate（卡片透传） |
 
 ## 业务约束（跨接口铁律）
 
@@ -50,10 +51,10 @@
 - 可附一句简短引导话术（如「订单已生成，点『确认支付』完成支付」），详情数据交给卡片。
 
 ### 2. 执行顺序与成单/支付边界
-- `getGoodsDetail` 必须在拿到 `searchGoods` 的 itemId 后调用；`createOrder` 必须在确认具体 itemId 后调用；`payOrder` 必须在 `createOrder` 返回真实 orderId 后调用。
+- `getGoodsDetail` 必须在拿到 `searchGoods` 的 itemId 后调用；`createOrder` 必须在确认具体 itemId 后调用；`payOrder` 须在 `createOrder` 成功后由用户点「确认支付」触发（卡片自动带 orderId 与 payThenCreate）。
 - `createOrder` / `payOrder` 属动作类接口，不要并发；一次处理一笔。
-- **成单与支付分两步**：`createOrder` 成功 = 订单已创建但**未支付**；只有 `payOrder` 成功（wx.requestPayment 成功）才算支付完成。**在 `payOrder` 成功返回前，任何情况下禁止宣称「已支付 / 购买成功 / 已为您买好」。**
-- `payOrder` 是真实交易，**禁止 mock 成功**；用户取消或失败时接口返回 isError，应引导用户重新点「确认支付」。
+- **成单与支付分两步**：先建后付时 `createOrder` 成功 = 订单已创建但**未支付**；先付后建时 `createOrder` 返回预留 orderId、**无正式订单号**，支付成功后才落单。`order_new` 的 `need_popup` 在 createOrder 内处理（查看旧单跳转正式订单详情；继续支付重新提交 `checkout_action=continue_pay`）。只有 `payOrder` 成功（wx.requestPayment 成功）才算支付完成。**在 `payOrder` 成功返回前，任何情况下禁止宣称「已支付 / 购买成功 / 已为您买好」。**
+- `payOrder` 是真实交易，**禁止 mock 成功**；先付后建支付取消或失败后须重新 `createOrder` 再支付；先建后付可引导用户重新点「确认支付」。
 
 ### 3. 数据来源
 - `itemId` 取自 `searchGoods`/`getGoodsDetail` 真实返回；`orderId` 取自 `createOrder` 真实返回；`addressId` 取自 `listAddresses`/`chooseAddress`。一律禁止从用户措辞推断或编造。
