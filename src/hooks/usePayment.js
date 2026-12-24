@@ -15,12 +15,13 @@ import api from '@/api'
 import { $t } from '@/i18n'
 import {
   buildCashierPaymentQuery,
-  CheckoutPaymentRedirectError,
+  clearCheckoutWeappSession,
   isCheckoutPendingOrder,
   mergePaymentOrderId,
-  resolveCheckoutPaymentResponse,
   stashCheckoutWeappSession
 } from '@/utils/checkoutPayThenCreate'
+
+export const CHECKOUT_WEAPP_PAY_BLOCKED_EVENT = 'ecx_checkout_weapp_pay_blocked'
 
 const { store } = configStore()
 
@@ -43,13 +44,7 @@ export default (props = {}) => {
       const payload = buildCashierPaymentQuery({ ...query, ...patch }, orderInfo, { ...params, ...patch })
       return api.cashier.getPayment(payload)
     }
-    let res = await run()
-    res = await resolveCheckoutPaymentResponse(res, {
-      params,
-      orderInfo,
-      invokePayment: run
-    })
-    return res
+    return run()
   }
 
   const cashierPayment = (params, orderInfo, callbackSuccess) => {
@@ -126,6 +121,10 @@ export default (props = {}) => {
     return router?.path?.split('?')[0] == '/subpages/purchase/espier-checkout'
   }
 
+  const isCashierWeappPage = () => {
+    return router?.path?.split('?')[0] == '/pages/cart/cashier-weapp'
+  }
+
   const paySuccess = async (params, orderInfo) => {
     const { activityType } = params
     const { order_id } = orderInfo
@@ -152,7 +151,12 @@ export default (props = {}) => {
   const payError = (orderInfo) => {
     if (isCheckoutPendingOrder(orderInfo)) {
       Taro.hideLoading()
-      showToast('支付未完成，可在此页重新发起支付')
+      showToast('请返回结算页重新提交后再支付')
+      clearCheckoutWeappSession()
+      if (isCashierWeappPage()) {
+        Taro.eventCenter.trigger(CHECKOUT_WEAPP_PAY_BLOCKED_EVENT)
+        Taro.navigateBack({ delta: 1 })
+      }
       return
     }
     const { order_id, trade_source_type } = orderInfo
@@ -202,9 +206,6 @@ export default (props = {}) => {
       // }
     } catch (e) {
       Taro.hideLoading()
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       payError(orderInfo)
     }
   }
@@ -228,9 +229,6 @@ export default (props = {}) => {
       await requestAlipayminiPayment(trade_no)
       paySuccess(params, mergePaymentOrderId(orderInfo, payRes))
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       payError(orderInfo)
     }
   }
@@ -251,7 +249,7 @@ export default (props = {}) => {
       let url
       if (orderInfo?.payThenCreate) {
         stashCheckoutWeappSession({ params, orderInfo })
-        url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?checkout=1${sourceQuery}`
+        url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?order_id=${orderInfo.order_id}&order_created=false${sourceQuery}`
       } else {
         url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?order_id=${oid}${sourceQuery}`
       }
@@ -277,13 +275,17 @@ export default (props = {}) => {
     try {
       config = await fetchCashierPayment(query, params, orderInfo)
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       throw e
     }
     const { appId, timeStamp, nonceStr, signType, paySign } = config
-    const resultOrderId = config?.order_id || oid
+    const formalOrderId =
+      config?.order_id || config?.trade_info?.order_id || config?.order_id_numeric
+    const resultOrderId =
+      formalOrderId != null && formalOrderId !== ''
+        ? String(formalOrderId)
+        : orderInfo?.payThenCreate
+          ? null
+          : oid || orderInfo?.order_id
     WeixinJSBridge.invoke(
       'getBrandWCPayRequest',
       {
@@ -296,6 +298,10 @@ export default (props = {}) => {
       },
       function (res) {
         console.log(res)
+        if (!resultOrderId) {
+          showToast('支付未完成，请返回结算页重新提交后再支付')
+          return
+        }
         const loc = window.location
         window.location.href = `${loc.protocol}//${loc.host}${cashierResultUrl}?order_id=${resultOrderId}`
       }
@@ -320,9 +326,6 @@ export default (props = {}) => {
         orderInfo
       )
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       throw e
     }
     console.log(`wxpayh5Pay res:`, res)
@@ -354,9 +357,6 @@ export default (props = {}) => {
       payRes = await fetchCashierPayment(query, params, orderInfo)
       appPayConfig = payRes?.config
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       throw e
     }
     const paidOrderId = mergePaymentOrderId(orderInfo, payRes).order_id || order_id
@@ -395,9 +395,6 @@ export default (props = {}) => {
     try {
       res = await fetchCashierPayment(query, params, orderInfo)
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       throw e
     }
     if (res.pay_status) {
@@ -418,7 +415,9 @@ export default (props = {}) => {
 
   const adapayH5Pay = async (params, orderInfo) => {
     const { order_id } = orderInfo
-    const schemaQuery = orderInfo?.payThenCreate ? { checkout: '1' } : { order_id }
+    const schemaQuery = orderInfo?.payThenCreate
+      ? { order_id: orderInfo.order_id, order_created: 'false' }
+      : { order_id }
     if (orderInfo?.payThenCreate) {
       stashCheckoutWeappSession({ params, orderInfo })
     }
@@ -431,7 +430,7 @@ export default (props = {}) => {
       return showToast($t('3fa1eb08.83284a'))
     }
     console.log('url_link:', openlink)
-    if (order_id) {
+    if (order_id && !orderInfo?.payThenCreate) {
       Taro.redirectTo({ url: `${cashierResultUrl}?order_id=${order_id}` })
     }
     setTimeout(() => {
@@ -458,9 +457,6 @@ export default (props = {}) => {
         orderInfo
       )
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       throw e
     }
     if (!res || !res.pay_url) return payError(orderInfo)
@@ -490,9 +486,6 @@ export default (props = {}) => {
     try {
       payRes = await fetchCashierPayment(query, params, orderInfo)
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       throw e
     }
     const { payment } = payRes
@@ -525,9 +518,6 @@ export default (props = {}) => {
     try {
       payRes = await fetchCashierPayment(query, params, orderInfo)
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       throw e
     }
     const { payment } = payRes
@@ -558,9 +548,6 @@ export default (props = {}) => {
         )
         paySuccess(params, mergePaymentOrderId(orderInfo, payRes))
       } catch (e) {
-        if (e instanceof CheckoutPaymentRedirectError) {
-          return
-        }
         payError(orderInfo)
       }
     }
@@ -588,9 +575,6 @@ export default (props = {}) => {
       )
       paySuccess(params, mergePaymentOrderId(orderInfo, payRes))
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       const errMsg = e?.message || e?.res?.data?.data?.message || ''
       if (pay_type === 'prepaid_point' && errMsg) {
         showToast(errMsg)
@@ -616,9 +600,6 @@ export default (props = {}) => {
         orderInfo
       )
     } catch (e) {
-      if (e instanceof CheckoutPaymentRedirectError) {
-        return
-      }
       throw e
     }
     const paidOrderId = mergePaymentOrderId(orderInfo, payRes).order_id || order_id

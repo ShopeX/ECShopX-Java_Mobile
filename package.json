@@ -137,6 +137,11 @@
       "path": "node_modules/cz-customizable"
     }
   },
+  "jest": {
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    }
+  },
   "lint-staged": {
     "*.{js,jsx}": [
       "eslint --fix --ignore-path .eslintignore",

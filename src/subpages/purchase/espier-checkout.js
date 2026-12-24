@@ -42,14 +42,18 @@ import {
   clearMemberTaskShareParams
 } from '@/utils/memberTaskShare'
 import {
+  createOrderAfterSubmitPopup,
   normalizeH5CreateOrderInfo,
   normalizeTradeCreateOrderInfo,
   pruneFreightPreviewResponse,
   startCheckoutPaymentFlow
 } from '@/utils/checkoutPayThenCreate'
+import checkoutSnapshotRestore from '@/utils/checkoutSnapshotRestore'
 import { initialState } from './const'
 import SpPurchaseDeliver from './comps/sp-purchase-deliver'
 import './espier-checkout.scss'
+
+const { buildCheckoutSnapshotRestore, withCheckoutPreviewParam } = checkoutSnapshotRestore
 
 function PurchaseCheckout(props) {
   const { i18n } = useTranslation()
@@ -75,6 +79,7 @@ function PurchaseCheckout(props) {
   const pageRef = useRef()
   const deliverRef = useRef()
   const calc = useRef(false)
+  const checkoutPreviewReadyRef = useRef(false)
   const { userInfo, address } = useSelector((state) => state.user)
   const { colorPrimary, pointName, entryStoreByLBS } = useSelector((state) => state.sys)
   const { coupon, zitiAddress } = useSelector((state) => state.cart)
@@ -346,8 +351,18 @@ function PurchaseCheckout(props) {
 
     if (isPrepaidPointMode) {
       try {
-        const createRes = await api.trade.create(prepaidParams)
-        orderInfo = normalizeTradeCreateOrderInfo(createRes, prepaidParams)
+        orderInfo = await createOrderAfterSubmitPopup(
+          prepaidParams,
+          (p) => api.trade.create(p),
+          normalizeTradeCreateOrderInfo
+        )
+        if (!orderInfo) {
+          Taro.hideLoading()
+          setState((draft) => {
+            draft.submitLoading = false
+          })
+          return
+        }
         orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
@@ -380,11 +395,21 @@ function PurchaseCheckout(props) {
 
     if ((isWeb || isAPP()) && payType !== 'deposit' && payType !== 'prepaid_point') {
       try {
-        const h5ResInfo = await api.trade.h5create({
-          ...params,
-          pay_type: isAPP() ? payType : TRANSFORM_PAYTYPE()[payType]
-        })
-        orderInfo = normalizeH5CreateOrderInfo(h5ResInfo, params)
+        orderInfo = await createOrderAfterSubmitPopup(
+          {
+            ...params,
+            pay_type: isAPP() ? payType : TRANSFORM_PAYTYPE()[payType]
+          },
+          (p) => api.trade.h5create(p),
+          normalizeH5CreateOrderInfo
+        )
+        if (!orderInfo) {
+          setState((draft) => {
+            draft.submitLoading = false
+          })
+          Taro.hideLoading()
+          return
+        }
         orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
@@ -394,8 +419,18 @@ function PurchaseCheckout(props) {
       }
     } else {
       try {
-        const createRes = await api.trade.create(params)
-        orderInfo = normalizeTradeCreateOrderInfo(createRes, params)
+        orderInfo = await createOrderAfterSubmitPopup(
+          params,
+          (p) => api.trade.create(p),
+          normalizeTradeCreateOrderInfo
+        )
+        if (!orderInfo) {
+          setState((draft) => {
+            draft.submitLoading = false
+          })
+          Taro.hideLoading()
+          return
+        }
         orderId = orderInfo.order_id
         clearMemberTaskShareParams()
       } catch (e) {
@@ -482,12 +517,87 @@ function PurchaseCheckout(props) {
     })
   }
 
+  const applyCheckoutSnapshotRestore = (orderRes) => {
+    const restored = buildCheckoutSnapshotRestore(orderRes)
+    if (!restored) {
+      return
+    }
+    if (restored.address) {
+      dispatch(updateChooseAddress({ ...(address || {}), ...restored.address }))
+    }
+    if (restored.zitiAddress) {
+      dispatch(changeZitiAddress(restored.zitiAddress))
+    }
+    if (restored.couponInfo?.coupon_code) {
+      dispatch(
+        changeCoupon({
+          type: 'coupon',
+          value: {
+            title: restored.couponInfo.title,
+            card_id: restored.couponInfo.coupon_id,
+            code: restored.couponInfo.coupon_code
+          }
+        })
+      )
+    } else {
+      dispatch(changeCoupon())
+    }
+    if (restored.receiptType) {
+      deliverRef.current?.setReceiptType?.(restored.receiptType)
+    }
+    setState((draft) => {
+      draft.point_use = restored.point_use
+      draft.remark = restored.remark
+      if (restored.payType) {
+        draft.payType = restored.payType
+      }
+      if (restored.payChannel) {
+        draft.payChannel = restored.payChannel
+      }
+      if (restored.receiptType) {
+        draft.receiptType = restored.receiptType
+      }
+      draft.couponInfo = restored.couponInfo?.coupon_code
+        ? {
+            type: 'coupon',
+            value: {
+              title: restored.couponInfo.title,
+              card_id: restored.couponInfo.coupon_id,
+              code: restored.couponInfo.coupon_code
+            }
+          }
+        : {}
+      draft.invoiceTitle = restored.invoiceTitle
+      draft.paramsInfo = {
+        ...paramsInfo,
+        invoice_type: restored.invoice_type,
+        invoice_content: restored.invoice_content || {}
+      }
+      draft.isNeedPackage = restored.isNeedPackage
+      draft.buildingNumber = restored.buildingNumber
+      draft.houseNumber = restored.houseNumber
+      if (restored.street) {
+        draft.street = restored.street
+      }
+      if (restored.community) {
+        draft.community = restored.community
+      }
+    })
+  }
+
   const calcOrder = async () => {
     Taro.showLoading({ title: '' })
     // calc.current = true
-    const cus_parmas = await getParamsInfo()
+    const cus_parmas = withCheckoutPreviewParam(
+      await getParamsInfo(),
+      checkoutPreviewReadyRef.current
+    )
 
     const orderRes = pruneFreightPreviewResponse(await api.cart.total(cus_parmas))
+    if (orderRes) {
+      applyCheckoutSnapshotRestore(orderRes)
+      checkoutPreviewReadyRef.current = true
+    }
     Taro.hideLoading()
     const {
       items,

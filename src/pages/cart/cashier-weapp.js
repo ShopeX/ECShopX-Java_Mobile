@@ -8,10 +8,10 @@ import Taro, { getCurrentInstance } from '@tarojs/taro'
 import api from '@/api'
 import { View, Text } from '@tarojs/components'
 import { AtButton } from 'taro-ui'
-import { usePayment } from '@/hooks'
+import { usePayment, CHECKOUT_WEAPP_PAY_BLOCKED_EVENT } from '@/hooks'
 import { SpPrice, SpCell } from '@/components'
 import dayjs from 'dayjs'
-import { isWxWeb, isWeixin } from '@/utils'
+import { isWxWeb, isWeixin, showToast } from '@/utils'
 import {
   clearCheckoutWeappSession,
   loadCheckoutWeappSession
@@ -33,6 +33,14 @@ function CashierWeApp(props) {
   const { price, order_id, create_time, params, orderInfo } = state
 
   const { cashierPayment } = usePayment()
+  const [checkoutPayBlocked, setCheckoutPayBlocked] = React.useState(false)
+
+  useEffect(() => {
+    const onBlocked = () => setCheckoutPayBlocked(true)
+    Taro.eventCenter.on(CHECKOUT_WEAPP_PAY_BLOCKED_EVENT, onBlocked)
+    return () => Taro.eventCenter.off(CHECKOUT_WEAPP_PAY_BLOCKED_EVENT, onBlocked)
+  }, [])
+
   useEffect(() => {
     Taro.setNavigationBarTitle({ title: $t('30644393.9cfc7d') })
     const onLang = () => Taro.setNavigationBarTitle({ title: $t('30644393.9cfc7d') })
@@ -42,25 +50,60 @@ function CashierWeApp(props) {
 
   useEffect(() => {
     const route = $instance?.router?.params || {}
-    if (route.checkout === '1' || route.order_id) {
+    if (
+      route.checkout === '1' ||
+      route.order_created === 'false' ||
+      route.order_created === '0' ||
+      route.order_id
+    ) {
       fetch()
     }
   }, [])
 
+  const isPendingCheckoutRoute = (route) => {
+    const { checkout, order_created } = route
+    return (
+      checkout === '1' ||
+      checkout === 1 ||
+      order_created === 'false' ||
+      order_created === '0' ||
+      order_created === false
+    )
+  }
+
   const fetch = async () => {
     const route = $instance?.router?.params || {}
     const { order_id: routeOrderId, code, source, checkout } = route
-    const isCheckoutFlow = checkout === '1' || checkout === 1
+    const isCheckoutFlow = isPendingCheckoutRoute(route)
 
     if (isCheckoutFlow) {
       const session = loadCheckoutWeappSession()
-      if (!session?.orderInfo) {
+      let sessionOrderInfo = session?.orderInfo
+      let sessionParams = session?.params || {}
+
+      if (sessionOrderInfo) {
+        /* prefer local session for display amounts */
+      } else if (routeOrderId) {
+        try {
+          const cashier = await api.cashier.getCheckoutCashier(routeOrderId)
+          sessionOrderInfo = {
+            order_id: cashier.order_id || routeOrderId,
+            payThenCreate: true,
+            total_fee: cashier.total_fee,
+            pay_type: cashier.pay_type
+          }
+        } catch (e) {
+          showCheckoutSessionMissing()
+          return
+        }
+      } else {
         showCheckoutSessionMissing()
         return
       }
-      const { params: sessionParams, orderInfo: sessionOrderInfo } = session
+
       const totalFee = sessionOrderInfo.total_fee || 0
       const payType = sessionOrderInfo.pay_type || sessionParams?.pay_type
+      const reservedOrderId = sessionOrderInfo.order_id || routeOrderId || ''
       const payParams = {
         activityType: sessionParams?.activityType,
         pay_channel: isWeixin ? 'wx_lite' : sessionParams?.pay_channel,
@@ -72,18 +115,29 @@ function CashierWeApp(props) {
         const loc = window.location
         const sourceQuery =
           source != null && String(source) !== '' ? `&source=${encodeURIComponent(String(source))}` : ''
-        const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?checkout=1${sourceQuery}`
+        const oidQuery = reservedOrderId
+          ? `order_id=${encodeURIComponent(String(reservedOrderId))}&order_created=false`
+          : checkout === '1' || checkout === 1
+            ? 'checkout=1'
+            : 'order_created=false'
+        const url = `${loc.protocol}//${loc.host}/pages/cart/cashier-weapp?${oidQuery}${sourceQuery}`
         const { redirect_url } = await api.wx.getredirecturl({ url })
         window.location.href = redirect_url
         return
       }
       setState((draft) => {
         draft.price = Number(totalFee) / 100
-        draft.order_id = sessionOrderInfo.order_id || ''
+        draft.order_id = reservedOrderId
         draft.create_time = dayjs().format('YYYY-MM-DD HH:mm:ss')
         draft.params = payParams
-        draft.orderInfo = sessionOrderInfo
+        draft.orderInfo = sessionOrderInfo.payThenCreate
+          ? sessionOrderInfo
+          : { ...sessionOrderInfo, payThenCreate: true }
       })
+      return
+    }
+
+    if (!routeOrderId) {
       return
     }
 
@@ -128,6 +182,12 @@ function CashierWeApp(props) {
   }
 
   const handlePay = async () => {
+    if (orderInfo?.payThenCreate && checkoutPayBlocked) {
+      showToast('请返回结算页重新提交后再支付')
+      clearCheckoutWeappSession()
+      Taro.navigateBack({ delta: 1 })
+      return
+    }
     const route = $instance?.router?.params || {}
     const { source } = route
     let _params = { ...params }

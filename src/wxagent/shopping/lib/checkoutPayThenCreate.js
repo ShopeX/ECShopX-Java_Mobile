@@ -17,20 +17,13 @@ function normalizeH5CreateOrderInfo(res, submitParams) {
   var orderType = res.order_type || submitParams.order_type || 'normal'
   return {
     payThenCreate: true,
+    order_id: res.order_id || res.orderId,
+    order_created: false,
     order_type: orderType,
     trade_source_type: orderType,
     pay_type: res.pay_type || submitParams.pay_type,
-    total_fee: res.total_fee,
-    checkout_params: res.checkout_params,
-    checkout_order_data: res.checkout_order_data
+    total_fee: res.total_fee
   }
-}
-
-function shouldAttachCheckoutPayloads(orderInfo) {
-  if (!orderInfo || !orderInfo.checkout_params || !orderInfo.checkout_order_data) {
-    return false
-  }
-  return !!orderInfo.payThenCreate
 }
 
 function buildCashierPaymentQuery(baseQuery, orderInfo, params) {
@@ -44,28 +37,27 @@ function buildCashierPaymentQuery(baseQuery, orderInfo, params) {
       query[k] = baseQuery[k]
     }
   }
-  if (shouldAttachCheckoutPayloads(orderInfo)) {
-    query.checkout_params = orderInfo.checkout_params
-    query.checkout_order_data = orderInfo.checkout_order_data
+  if (orderInfo.order_id && query.order_id == null) {
+    query.order_id = orderInfo.order_id
+  }
+  if (orderInfo.payThenCreate) {
+    query.order_created = false
     if (orderInfo.total_fee != null && query.total_fee == null) {
       query.total_fee = orderInfo.total_fee
     }
     if (orderInfo.pay_type && !query.pay_type) {
       query.pay_type = orderInfo.pay_type
     }
-    if (params.pay_fee != null) {
-      query.pay_fee = params.pay_fee
-    }
-    if (params.checkout_action) {
-      query.checkout_action = params.checkout_action
-    }
-    if (params.old_order_id) {
-      query.old_order_id = params.old_order_id
-    }
-    if (!orderInfo.order_id) {
-      delete query.order_id
-    }
+  } else if (orderInfo.order_created != null && query.order_created == null) {
+    query.order_created = orderInfo.order_created
   }
+  if (params.pay_fee != null) {
+    query.pay_fee = params.pay_fee
+  }
+  delete query.checkout_params
+  delete query.checkout_order_data
+  delete query.checkout_action
+  delete query.old_order_id
   return query
 }
 
@@ -91,6 +83,10 @@ function mergePaymentOrderId(orderInfo, paymentRes) {
   return next
 }
 
+function isCheckoutPendingOrder(orderInfo) {
+  return !!(orderInfo && orderInfo.payThenCreate)
+}
+
 function showModal(opts) {
   return new Promise(function (resolve) {
     var modalOpts = {
@@ -112,67 +108,76 @@ function showModal(opts) {
   })
 }
 
-function CheckoutPaymentRedirectError(message) {
-  this.name = 'CheckoutPaymentRedirectError'
-  this.message = message || 'checkout_payment_redirect'
-}
-CheckoutPaymentRedirectError.prototype = Object.create(Error.prototype)
-CheckoutPaymentRedirectError.prototype.constructor = CheckoutPaymentRedirectError
-
 /**
- * @param {object} res - POST /payment response
- * @param {{ orderInfo?: object, invokePayment: function }} ctx
+ * Handle need_popup / checkout_continue_blocked on order_new (submit), not /payment.
+ * @param {object} res - POST /order_new response
+ * @param {{ submitParams?: object, submitAgain: function, normalize: function }} ctx
  */
-async function resolveCheckoutPaymentResponse(res, ctx) {
+async function resolveCheckoutSubmitResponse(res, ctx) {
   ctx = ctx || {}
+  var submitParams = ctx.submitParams || {}
+  var submitAgain = ctx.submitAgain
+  var normalize = ctx.normalize
+
   if (!res) {
-    return res
+    return null
   }
   if (res.checkout_continue_blocked) {
-    await showModal({
-      title: '提示',
-      content: res.message || '上一笔已成交，当前修改因资源不足无法继续',
-      showCancel: false,
-      confirmText: '知道了'
-    })
-    throw new CheckoutPaymentRedirectError('checkout_continue_blocked')
+    if (typeof wx.showToast === 'function') {
+      wx.showToast({ title: res.message || '上一笔已成交，当前修改因资源不足无法继续', icon: 'none' })
+    }
+    return null
   }
   if (!res.need_popup) {
-    return res
+    return normalize(res, submitParams)
   }
+
   var oldOrderId = res.old_order_id
   var modalRes = await showModal({
     content: '上一笔订单已支付成功，请选择后续操作',
     cancelText: '查看旧单',
     confirmText: '继续支付'
   })
+
   if (modalRes.cancel) {
-    var viewRes = await ctx.invokePayment({
-      checkout_action: 'view_old_order',
-      old_order_id: oldOrderId
-    })
-    var oid = (viewRes && viewRes.order_id) || oldOrderId
-    if (oid && typeof wx.navigateTo === 'function') {
-      wx.navigateTo({ url: '/subpages/trade/detail?order_id=' + encodeURIComponent(String(oid)) })
+    if (oldOrderId != null && oldOrderId !== '') {
+      if (typeof wx.navigateTo === 'function') {
+        wx.navigateTo({
+          url: '/subpages/trade/detail?order_id=' + encodeURIComponent(String(oldOrderId))
+        })
+      }
+    } else if (typeof wx.showToast === 'function') {
+      wx.showToast({ title: '无法查看旧单，请稍后重试', icon: 'none' })
     }
-    throw new CheckoutPaymentRedirectError('view_old_order')
+    return { need_popup_handled: true, popup_action: 'view_old_order', old_order_id: oldOrderId }
   }
+
   if (modalRes.confirm) {
-    var next = await ctx.invokePayment({
-      checkout_action: 'continue_pay',
-      old_order_id: oldOrderId
+    var continuedParams = {}
+    var pk
+    for (pk in submitParams) {
+      if (Object.prototype.hasOwnProperty.call(submitParams, pk)) {
+        continuedParams[pk] = submitParams[pk]
+      }
+    }
+    continuedParams.checkout_action = 'continue_pay'
+    continuedParams.old_order_id = oldOrderId
+    var nextRes = await submitAgain(continuedParams)
+    return resolveCheckoutSubmitResponse(nextRes, {
+      submitParams: continuedParams,
+      submitAgain: submitAgain,
+      normalize: normalize
     })
-    return resolveCheckoutPaymentResponse(next, ctx)
   }
-  throw new CheckoutPaymentRedirectError('popup_dismissed')
+
+  return { need_popup_handled: true, popup_action: 'dismissed', old_order_id: oldOrderId }
 }
 
 module.exports = {
   isPayThenCreateCreateResponse: isPayThenCreateCreateResponse,
   normalizeH5CreateOrderInfo: normalizeH5CreateOrderInfo,
-  shouldAttachCheckoutPayloads: shouldAttachCheckoutPayloads,
   buildCashierPaymentQuery: buildCashierPaymentQuery,
   mergePaymentOrderId: mergePaymentOrderId,
-  resolveCheckoutPaymentResponse: resolveCheckoutPaymentResponse,
-  CheckoutPaymentRedirectError: CheckoutPaymentRedirectError
+  isCheckoutPendingOrder: isCheckoutPendingOrder,
+  resolveCheckoutSubmitResponse: resolveCheckoutSubmitResponse
 }

@@ -40,11 +40,15 @@ import qs from 'qs'
 import S from '@/spx'
 import { useTranslation, $t, ti } from '@/i18n'
 import { pruneFreightPreviewResponse } from '@/utils/checkoutPayThenCreate'
+import checkoutSnapshotRestore from '@/utils/checkoutSnapshotRestore'
 import {
+  createOrderAfterSubmitPopup,
   normalizeH5CreateOrderInfo,
   startCheckoutPaymentFlow
 } from '@/utils/checkoutPayThenCreate'
 import { initialState } from './const'
+
+const { buildCheckoutSnapshotRestore, withCheckoutPreviewParam } = checkoutSnapshotRestore
 import CompDeliver from './comps/comp-deliver'
 import './espier-checkout.scss'
 
@@ -66,6 +70,7 @@ function PointShopEspierCheckout() {
   const dispatch = useDispatch()
   const pageRef = useRef()
   const deliverRef = useRef()
+  const checkoutPreviewReadyRef = useRef(false)
 
   const { userInfo, address } = useSelector((state) => state.user)
   const { colorPrimary, pointName, entryStoreByLBS } = useSelector((state) => state.sys)
@@ -272,12 +277,22 @@ function PointShopEspierCheckout() {
     let orderId
     try {
       // 积分商城默认下单积分支付
-      const resOrderInfo = await api.trade.h5create({
-        ...params,
-        pay_type: 'point',
-        pay_channel: 'point'
-      })
-      orderInfo = normalizeH5CreateOrderInfo(resOrderInfo, params)
+      orderInfo = await createOrderAfterSubmitPopup(
+        {
+          ...params,
+          pay_type: 'point',
+          pay_channel: 'point'
+        },
+        (p) => api.trade.h5create(p),
+        normalizeH5CreateOrderInfo
+      )
+      if (!orderInfo) {
+        setState((draft) => {
+          draft.submitLoading = false
+        })
+        Taro.hideLoading()
+        return
+      }
       orderId = orderInfo.order_id
     } catch (e) {
       setState((draft) => {
@@ -346,10 +361,63 @@ function PointShopEspierCheckout() {
     })
   }
 
+  const applyCheckoutSnapshotRestore = (orderRes) => {
+    const restored = buildCheckoutSnapshotRestore(orderRes)
+    if (!restored) {
+      return
+    }
+    if (restored.address) {
+      dispatch(updateChooseAddress({ ...(address || {}), ...restored.address }))
+    }
+    if (restored.zitiAddress) {
+      dispatch(changeZitiAddress(restored.zitiAddress))
+    }
+    if (restored.couponInfo?.coupon_code) {
+      dispatch(changeCoupon(restored.couponInfo))
+    } else {
+      dispatch(changeCoupon())
+    }
+    if (restored.receiptType) {
+      deliverRef.current?.setReceiptType?.(restored.receiptType)
+    }
+    setState((draft) => {
+      draft.point_use = restored.point_use
+      draft.remark = restored.remark
+      if (restored.payType) {
+        draft.payType = restored.payType
+      }
+      if (restored.payChannel) {
+        draft.payChannel = restored.payChannel
+      }
+      if (restored.receiptType) {
+        draft.receiptType = restored.receiptType
+      }
+      draft.couponInfo = restored.couponInfo || {}
+      draft.invoiceTitle = restored.invoiceTitle
+      draft.paramsInfo = {
+        ...paramsInfo,
+        invoice_type: restored.invoice_type,
+        invoice_content: restored.invoice_content || {}
+      }
+      draft.isNeedPackage = restored.isNeedPackage
+      draft.buildingNumber = restored.buildingNumber
+      draft.houseNumber = restored.houseNumber
+      if (restored.street) {
+        draft.street = restored.street
+      }
+      if (restored.community) {
+        draft.community = restored.community
+      }
+    })
+  }
+
   const calcOrder = async () => {
     Taro.showLoading({ title: '' })
     // calc.current = true
-    const cus_parmas = await getParamsInfo()
+    const cus_parmas = withCheckoutPreviewParam(
+      await getParamsInfo(),
+      checkoutPreviewReadyRef.current
+    )
     let orderRes = {}
     try {
       orderRes = pruneFreightPreviewResponse(
@@ -358,6 +426,10 @@ function PointShopEspierCheckout() {
           showError: false
         })
       )
+      if (orderRes) {
+        applyCheckoutSnapshotRestore(orderRes)
+        checkoutPreviewReadyRef.current = true
+      }
     } catch (e) {
       Taro.hideLoading()
       const { confirm } = await Taro.showModal({

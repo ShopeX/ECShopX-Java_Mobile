@@ -8,6 +8,10 @@ export function getOrderDetail(order_id) {
   return req.get(`/order/${order_id}`)
 }
 
+export function getCheckoutCashier(order_id) {
+  return req.get('/checkout/cashier', { order_id, order_created: false })
+}
+
 export function getPayment(params = {}) {
   // params = {
   //   ...params,

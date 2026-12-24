@@ -11,6 +11,9 @@
   <view class="addr" wx:if="{{addressText}}">寄送至：{{addressText}}</view>
   <view class="foot">
     <view class="total">应付 <text class="amount">¥{{amount}}</text></view>
-    <view class="btn" bindtap="onPay">确认支付</view>
+    <view
+      class="btn {{checkoutPayBlocked && payThenCreate ? 'btn-disabled' : ''}}"
+      bindtap="onPay"
+    >{{checkoutPayBlocked && payThenCreate ? '请重新提交订单' : '确认支付'}}</view>
   </view>
 </view>

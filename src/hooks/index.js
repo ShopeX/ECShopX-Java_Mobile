@@ -7,7 +7,7 @@ import useQwLogin from './useQwLogin'
 import usePage from './usePage'
 import useDepChange from './useDepChange'
 import useAsyncCallback from './useAsyncCallback'
-import usePayment from './usePayment'
+import usePayment, { CHECKOUT_WEAPP_PAY_BLOCKED_EVENT } from './usePayment'
 import useNavigation from './useNavigation'
 import useDebounce from './useDebounce'
 import useThrottle from './useThrottle'
@@ -35,6 +35,7 @@ export {
   useDepChange,
   useAsyncCallback,
   usePayment,
+  CHECKOUT_WEAPP_PAY_BLOCKED_EVENT,
   useNavigation,
   useDebounce,
   useThrottle,
